@@ -1,0 +1,66 @@
+
+name: Build SonLVL Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'SonLVL-Android-Port-v0.3.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install MAUI Android
+        run: dotnet workload install maui-android
+
+      - name: Extract project
+        run: |
+          mkdir source
+          unzip -q SonLVL-Android-Port-v0.3.zip -d source
+
+      - name: Find MAUI project
+        run: |
+          PROJECT=$(grep -rl \
+            --include='*.csproj' \
+            'net10.0-android' source | head -n 1)
+
+          if [ -z "$PROJECT" ]; then
+            echo "MAUI Android project not found"
+            exit 1
+          fi
+
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          dotnet build "$PROJECT" \
+            -f net10.0-android \
+            -c Debug \
+            -p:AndroidPackageFormat=apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Mobile-APK
+          path: source/**/bin/Debug/net10.0-android/*.apk
+          if-no-files-found: error
