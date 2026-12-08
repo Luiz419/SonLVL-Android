@@ -105,6 +105,37 @@ jobs:
 
 
 
+      - name: Fix file in use error
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          main_files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+          if not main_files:
+              raise SystemExit("MainPage.cs nao encontrado")
+
+          main = main_files[0]
+          text = main.read_text()
+          old = """            await using var input = await file.OpenReadAsync();
+            await using var output = File.Create(destination);
+            await input.CopyToAsync(output);
+            string extension"""
+          new = """            await using (var input = await file.OpenReadAsync())
+            await using (var output = File.Create(destination))
+            {
+                await input.CopyToAsync(output);
+            }
+            string extension"""
+
+          if old not in text:
+              raise SystemExit("Trecho de copia do arquivo nao encontrado")
+          main.write_text(text.replace(old, new))
+          print("Erro de arquivo em uso corrigido")
+          PY
+
       - name: Add Android platform files
         run: |
           PROJDIR=$(dirname "$(grep -rl --include='*.csproj' 'net10.0-android' source | head -n 1)")
