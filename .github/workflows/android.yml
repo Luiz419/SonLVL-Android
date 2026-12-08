@@ -108,6 +108,7 @@ jobs:
       - name: Fix file in use error
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           main_files = [
@@ -119,20 +120,12 @@ jobs:
 
           main = main_files[0]
           text = main.read_text()
-          old = """            await using var input = await file.OpenReadAsync();
-            await using var output = File.Create(destination);
-            await input.CopyToAsync(output);
-            string extension"""
-          new = """            await using (var input = await file.OpenReadAsync())
-            await using (var output = File.Create(destination))
-            {
-                await input.CopyToAsync(output);
-            }
-            string extension"""
-
-          if old not in text:
+          pattern = r"(await input\.CopyToAsync\(output\);)(\s*string extension)"
+          repl = r"\1 await output.DisposeAsync(); await input.DisposeAsync();\2"
+          new_text, count = re.subn(pattern, repl, text, count=1)
+          if count != 1:
               raise SystemExit("Trecho de copia do arquivo nao encontrado")
-          main.write_text(text.replace(old, new))
+          main.write_text(new_text)
           print("Erro de arquivo em uso corrigido")
           PY
 
