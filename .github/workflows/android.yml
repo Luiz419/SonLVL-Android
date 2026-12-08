@@ -39,6 +39,35 @@ jobs:
         run: |
           mkdir source
           unzip -q SonLVL-Android-Port-v0.3.zip -d source
+      - name: Fix LayoutCodec
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              p for p in Path("source").rglob("LayoutCodec.cs")
+              if p.parent.parent.name == "SonLVL.Core"
+          ]
+
+          if not files:
+              raise SystemExit("LayoutCodec.cs não encontrado")
+
+          file = files[0]
+          text = file.read_text()
+
+          text = text.replace(
+              "Math.Min(U16(raw, 4, order), 32)",
+              "Math.Min((int)U16(raw, 4, order), 32)"
+          )
+          text = text.replace(
+              "Math.Min(U16(raw, 6, order), 32)",
+              "Math.Min((int)U16(raw, 6, order), 32)"
+          )
+
+          file.write_text(text)
+          print("LayoutCodec corrigido:", file)
+          PY
+
 
       - name: Find MAUI project
         run: |
