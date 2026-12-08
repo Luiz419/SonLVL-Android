@@ -40,6 +40,14 @@ jobs:
         run: |
           mkdir source
           unzip -q SonLVL-Android-Port-v0.3.zip -d source
+      - name: Upload source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Extracted-Source
+          path: source/
+          compression-level: 6
+          if-no-files-found: error
+          
       - name: Inspect extracted project
         run: |
           python3 - <<'PY'
