@@ -37,11 +37,12 @@ jobs:
 
           echo "$RUNNER_TEMP/dotnet" >> $GITHUB_PATH
           echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> $GITHUB_ENV
-
       - name: Install MAUI Android
+        working-directory: /tmp
         run: |
           dotnet --version
           dotnet workload install maui-android
+          
 
       - name: Extract project
         run: |
