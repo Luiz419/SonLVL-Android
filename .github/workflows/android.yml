@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - 'SonLVL-Android-Port-v0.3.zip'
+      - 'Platforms/**'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -104,6 +105,15 @@ jobs:
 
 
 
+      - name: Add Android platform files
+        run: |
+          PROJDIR=$(dirname "$(grep -rl --include='*.csproj' 'net10.0-android' source | head -n 1)")
+          mkdir -p "$PROJDIR/Platforms/Android"
+          cp Platforms/Android/MainActivity.cs "$PROJDIR/Platforms/Android/"
+          cp Platforms/Android/MainApplication.cs "$PROJDIR/Platforms/Android/"
+          echo "Arquivos copiados para $PROJDIR/Platforms/Android"
+          ls -la "$PROJDIR/Platforms/Android"
+
       - name: Find MAUI project
         run: |
           PROJECT=$(grep -rl \
@@ -122,7 +132,8 @@ jobs:
           dotnet build "$PROJECT" \
             -f net10.0-android \
             -c Debug \
-            -p:AndroidPackageFormat=apk
+            -p:AndroidPackageFormat=apk \
+            -p:EmbedAssembliesIntoApk=true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
