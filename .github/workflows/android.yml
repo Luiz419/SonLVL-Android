@@ -40,6 +40,51 @@ jobs:
         run: |
           mkdir source
           unzip -q SonLVL-Android-Port-v0.3.zip -d source
+      - name: Inspect extracted project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("source")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+
+          print("\n========== PROJECT FILE INVENTORY ==========")
+          print("Total files:", len(files))
+
+          for p in files:
+              print(p)
+
+          print("\n========== C# SOURCE FILES ==========")
+          for p in files:
+              if p.suffix.lower() == ".cs":
+                  print(p)
+
+          terms = (
+              "nemesis", "kosinski", "enigma", "saxman",
+              "comper", "chunk", "tile", "sprite",
+              "object", "mapping", "art", "palette",
+              "layout", "compression", "decompress"
+          )
+
+          print("\n========== GRAPHICS / FORMAT SEARCH ==========")
+
+          for p in files:
+              if p.suffix.lower() not in (
+                  ".cs", ".csproj", ".props", ".targets"
+              ):
+                  continue
+
+              try:
+                  lines = p.read_text(errors="ignore").splitlines()
+              except OSError:
+                  continue
+
+              for number, line in enumerate(lines, 1):
+                  if any(term in line.lower() for term in terms):
+                      print(f"{p}:{number}: {line.strip()[:240]}")
+
+          PY
+
       - name: Fix LayoutCodec
         run: |
           python3 - <<'PY'
