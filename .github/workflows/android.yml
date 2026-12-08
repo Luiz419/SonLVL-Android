@@ -31,10 +31,10 @@ jobs:
       - name: Install .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-
+          dotnet-version: '10.0.x'  
       - name: Install MAUI Android
-        run: dotnet workload install maui-android
+        working-directory: /tmp
+        run: dotnet workload install maui-android --version 10.0.404
 
       - name: Extract project
         run: |
