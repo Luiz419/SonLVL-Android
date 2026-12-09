@@ -262,7 +262,7 @@ jobs:
           if not raw.startswith(bytes([137,80,78,71,13,10,26,10])) or b"IEND" not in raw[-16:]:
               raise SystemExit("PNG convertido do ícone inválido")
           csproj = project.read_text(encoding="utf-8")
-          csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
+          csproj = re.sub(r'<MauiIcon\b[^>]*/>', '', csproj)
           addition = '''
             <ItemGroup>
               <MauiIcon Include="Resources/AppIcon/appicon.png" />
@@ -270,7 +270,7 @@ jobs:
           '''
           if "</Project>" not in csproj:
               raise SystemExit("Fechamento Project não encontrado no csproj")
-          project.write_text(csproj.replace("</Project>", addition + "\\n</Project>"), encoding="utf-8")
+          project.write_text(csproj.replace("</Project>", addition + "\n</Project>"), encoding="utf-8")
           print(f"Ícone PNG convertido instalado: {icon} ({len(raw)} bytes)")
           PY
 
