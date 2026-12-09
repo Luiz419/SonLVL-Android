@@ -242,31 +242,31 @@ jobs:
 
           echo "PROJECT=$PROJECT" >> $GITHUB_ENV
 
-      - name: Install supplied Android launcher icon
+      - name: Install Android launcher icon
         run: |
           python3 - <<'PY'
-          import base64
           from pathlib import Path
           import os
 
           project = Path(os.environ["PROJECT"])
-          icon_source = Path("assets/appicon.png.base64")
-          if not icon_source.is_file():
-              raise SystemExit("Ícone enviado não encontrado em assets/appicon.png.base64")
-
+          source = Path("assets/appicon.svg")
+          if not source.is_file():
+              raise SystemExit("Ícone SVG não encontrado")
           icon_dir = project.parent / "Resources" / "AppIcon"
           icon_dir.mkdir(parents=True, exist_ok=True)
-          encoded = "".join(icon_source.read_text().split())\n          encoded += "=" * (-len(encoded) % 4)\n          icon_bytes = base64.b64decode(encoded, validate=True)
-          (icon_dir / "appicon.png").write_bytes(icon_bytes)
+          target = icon_dir / "appicon.svg"
+          target.write_bytes(source.read_bytes())
 
           csproj = project.read_text(encoding="utf-8")
           if "MauiIcon" not in csproj:
-              csproj = csproj.replace(
-                  "</Project>",
-                  "\\n  <ItemGroup>\\n    <MauiIcon Include=\"Resources/AppIcon/appicon.png\" />\\n  </ItemGroup>\\n</Project>"
-              )
+              addition = '''
+            <ItemGroup>
+              <MauiIcon Include="Resources/AppIcon/appicon.svg" />
+            </ItemGroup>
+          '''
+              csproj = csproj.replace("</Project>", addition + "\n</Project>")
               project.write_text(csproj, encoding="utf-8")
-          print(f"Ícone Android instalado: {icon_dir / 'appicon.png'}")
+          print(f"Ícone instalado: {target}")
           PY
 
       - name: Build APK
