@@ -195,10 +195,9 @@ jobs:
           print("Erro de arquivo em uso corrigido")
           PY
 
-      - name: Fix broken C# string literal
+      - name: Verify C# README string
         run: |
           python3 - <<'PY'
-          import re
           from pathlib import Path
 
           files = [
@@ -208,22 +207,16 @@ jobs:
           if not files:
               raise SystemExit("MainPage.cs nao encontrado")
 
-          main = files[0]
-          text = main.read_text(encoding="utf-8")
-          fixed, count = re.subn(
-              r'writer\.Write\("([^"\\n]*)\\n"\);',
-              lambda match: 'writer.Write("' + match.group(1) + r'\\n");',
-              text,
-              count=1
-          )
-          if count != 1:
-              if r'writer.Write("Exportação SonLVL Mobile.' in text and r'\\n");' in text:
-                  print("String ja corrigida")
-              else:
-                  raise SystemExit("String README quebrada nao encontrada")
-          else:
-              main.write_text(fixed, encoding="utf-8")
-              print("String C# corrigida:", main)
+          text = files[0].read_text(encoding="utf-8")
+          expected = 'writer.Write("Exportação SonLVL Mobile.'
+          if expected not in text:
+              raise SystemExit("Texto de exportacao nao encontrado")
+
+          # The newline must be escaped inside the C# string, not a literal line break.
+          if 'SonLVL.ini.\\n");' not in text:
+              raise SystemExit("String README com terminacao inesperada")
+
+          print("String C# valida; nenhuma alteracao necessaria.")
           PY
 
       - name: Add Android platform files
