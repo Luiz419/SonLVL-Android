@@ -7,6 +7,7 @@ on:
     paths:
       - 'SonLVL-Android-Port-v0.4.zip'
       - 'Platforms/**'
+      - 'assets/**'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -240,6 +241,33 @@ jobs:
           fi
 
           echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Install supplied Android launcher icon
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          import os
+
+          project = Path(os.environ["PROJECT"])
+          icon_source = Path("assets/appicon.png.base64")
+          if not icon_source.is_file():
+              raise SystemExit("Ícone enviado não encontrado em assets/appicon.png.base64")
+
+          icon_dir = project.parent / "Resources" / "AppIcon"
+          icon_dir.mkdir(parents=True, exist_ok=True)
+          icon_bytes = base64.b64decode(icon_source.read_text().strip(), validate=True)
+          (icon_dir / "appicon.png").write_bytes(icon_bytes)
+
+          csproj = project.read_text(encoding="utf-8")
+          if "MauiIcon" not in csproj:
+              csproj = csproj.replace(
+                  "</Project>",
+                  '  <ItemGroup>\\n    <MauiIcon Include="Resources\\\\AppIcon\\\\appicon.png" />\\n  </ItemGroup>\\n</Project>'
+              )
+              project.write_text(csproj, encoding="utf-8")
+          print(f"Ícone Android instalado: {icon_dir / 'appicon.png'}")
+          PY
 
       - name: Build APK
         run: |
