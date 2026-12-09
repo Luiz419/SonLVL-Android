@@ -247,26 +247,33 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import os
+          import base64
 
           project = Path(os.environ["PROJECT"])
-          source = Path("assets/appicon.svg")
-          if not source.is_file():
-              raise SystemExit("Ícone SVG não encontrado")
+          encoded = Path("assets/appicon.png.base64")
+          if not encoded.is_file():
+              raise SystemExit("Arquivo Base64 do ícone não encontrado")
+
+          raw = base64.b64decode(encoded.read_text(encoding="utf-8").strip(), validate=True)
+          if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+              raise SystemExit("O ícone decodificado não é um PNG válido")
+
           icon_dir = project.parent / "Resources" / "AppIcon"
           icon_dir.mkdir(parents=True, exist_ok=True)
-          target = icon_dir / "appicon.svg"
-          target.write_bytes(source.read_bytes())
+          target = icon_dir / "appicon.png"
+          target.write_bytes(raw)
 
           csproj = project.read_text(encoding="utf-8")
-          if "MauiIcon" not in csproj:
-              addition = '''
+          import re
+          csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
+          addition = '''
             <ItemGroup>
-              <MauiIcon Include="Resources/AppIcon/appicon.svg" />
+              <MauiIcon Include="Resources/AppIcon/appicon.png" />
             </ItemGroup>
           '''
-              csproj = csproj.replace("</Project>", addition + "\n</Project>")
-              project.write_text(csproj, encoding="utf-8")
-          print(f"Ícone instalado: {target}")
+          csproj = csproj.replace("</Project>", addition + "\\n</Project>")
+          project.write_text(csproj, encoding="utf-8")
+          print(f"Ícone PNG instalado: {target} ({len(raw)} bytes)")
           PY
 
       - name: Build APK
