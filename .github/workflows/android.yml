@@ -195,6 +195,37 @@ jobs:
           print("Erro de arquivo em uso corrigido")
           PY
 
+      - name: Fix broken C# string literal
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+          if not files:
+              raise SystemExit("MainPage.cs nao encontrado")
+
+          main = files[0]
+          text = main.read_text(encoding="utf-8")
+          fixed, count = re.subn(
+              r'writer\.Write\("([^"\\n]*)\\n"\);',
+              lambda match: 'writer.Write("' + match.group(1) + r'\\n");',
+              text,
+              count=1
+          )
+          if count != 1:
+              if r'writer.Write("Exportação SonLVL Mobile.' in text and r'\\n");' in text:
+                  print("String ja corrigida")
+              else:
+                  raise SystemExit("String README quebrada nao encontrada")
+          else:
+              main.write_text(fixed, encoding="utf-8")
+              print("String C# corrigida:", main)
+          PY
+
       - name: Add Android platform files
         run: |
           PROJDIR=$(dirname "$(grep -rl --include='*.csproj' 'net10.0-android' source | head -n 1)")
