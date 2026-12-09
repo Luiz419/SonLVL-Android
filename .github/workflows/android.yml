@@ -256,7 +256,7 @@ jobs:
 
           icon_dir = project.parent / "Resources" / "AppIcon"
           icon_dir.mkdir(parents=True, exist_ok=True)
-          icon_bytes = base64.b64decode(icon_source.read_text().strip(), validate=True)
+          encoded = "".join(icon_source.read_text().split())\n          encoded += "=" * (-len(encoded) % 4)\n          icon_bytes = base64.b64decode(encoded, validate=True)
           (icon_dir / "appicon.png").write_bytes(icon_bytes)
 
           csproj = project.read_text(encoding="utf-8")
