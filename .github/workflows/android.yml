@@ -145,25 +145,30 @@ jobs:
 
           pixel = pixel_files[0]
           text = pixel.read_text()
-          old = "canvas.Scale((float)workspace.Zoom);"
-          new = "canvas.Scale((float)workspace.Zoom, (float)workspace.Zoom);"
-
-          if old not in text:
-              raise SystemExit("Chamada Scale esperada não encontrada")
-          pixel.write_text(text.replace(old, new))
+          # ICanvas.Scale in MAUI.Graphics takes the X and Y scale values.
+          if "canvas.Scale(zoom);" in text:
+              text = text.replace("canvas.Scale(zoom);", "canvas.Scale(zoom, zoom);")
+          elif "canvas.Scale(zoom, zoom);" not in text and "canvas.Scale((float)workspace.Zoom);" in text:
+              text = text.replace(
+                  "canvas.Scale((float)workspace.Zoom);",
+                  "canvas.Scale((float)workspace.Zoom, (float)workspace.Zoom);"
+              )
+          elif "canvas.Scale(" not in text:
+              raise SystemExit("Chamada canvas.Scale não encontrada")
+          pixel.write_text(text)
 
           main = main_files[0]
           text = main.read_text()
           old = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat);"
           new = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat.Value);"
-
-          if old not in text:
+          if old in text:
+              text = text.replace(old, new)
+          elif new not in text:
               raise SystemExit("Chamada LayoutCodec.Write esperada não encontrada")
-          main.write_text(text.replace(old, new))
+          main.write_text(text)
 
-          print("Dois erros MAUI corrigidos")
+          print("Correções MAUI aplicadas/verificadas")
           PY
-
 
 
       - name: Fix file in use error
