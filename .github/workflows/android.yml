@@ -254,9 +254,13 @@ jobs:
           if not encoded.is_file():
               raise SystemExit("Arquivo Base64 do ícone não encontrado")
 
-          raw = base64.b64decode(encoded.read_text(encoding="utf-8").strip(), validate=True)
-          if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+          data = "".join(encoded.read_text(encoding="utf-8").split())
+          data += "=" * (-len(data) % 4)
+          raw = base64.b64decode(data)
+          if not raw.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
               raise SystemExit("O ícone decodificado não é um PNG válido")
+          if b"IEND" not in raw[-16:]:
+              raise SystemExit("O PNG do ícone está truncado")
 
           icon_dir = project.parent / "Resources" / "AppIcon"
           icon_dir.mkdir(parents=True, exist_ok=True)
