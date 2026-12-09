@@ -199,6 +199,7 @@ jobs:
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           files = [
@@ -209,13 +210,11 @@ jobs:
               raise SystemExit("MainPage.cs nao encontrado")
 
           text = files[0].read_text(encoding="utf-8")
-          expected = 'writer.Write("Exportação SonLVL Mobile.'
-          if expected not in text:
-              raise SystemExit("Texto de exportacao nao encontrado")
-
-          # The newline must be escaped inside the C# string, not a literal line break.
-          if 'SonLVL.ini.\\n");' not in text:
-              raise SystemExit("String README com terminacao inesperada")
+          # Validate the actual C# writer statement: it must stay on one source
+          # line and end with an escaped newline sequence before closing the string.
+          pattern = r'writer\\.Write\\("Exportação SonLVL Mobile\\.[^\\r\\n]*\\\\n"\\);'
+          if not re.search(pattern, text):
+              raise SystemExit("String README ausente ou com terminacao inesperada")
 
           print("String C# valida; nenhuma alteracao necessaria.")
           PY
