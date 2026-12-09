@@ -263,7 +263,7 @@ jobs:
           if "MauiIcon" not in csproj:
               csproj = csproj.replace(
                   "</Project>",
-                  '  <ItemGroup>\\n    <MauiIcon Include="Resources\\\\AppIcon\\\\appicon.png" />\\n  </ItemGroup>\\n</Project>'
+                  "\\n  <ItemGroup>\\n    <MauiIcon Include=\"Resources/AppIcon/appicon.png\" />\\n  </ItemGroup>\\n</Project>"
               )
               project.write_text(csproj, encoding="utf-8")
           print(f"Ícone Android instalado: {icon_dir / 'appicon.png'}")
