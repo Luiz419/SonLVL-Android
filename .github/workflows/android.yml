@@ -31,10 +31,18 @@ jobs:
       - name: Install .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-
+          dotnet-version: '10.0.x'     
+     
       - name: Install MAUI Android
-        run: dotnet workload install maui-android
+        working-directory: ${{ runner.temp }}
+        run: |
+          dotnet --version
+          for i in 1 2 3; do
+            dotnet workload install maui-android && exit 0
+            echo "Tentativa $i falhou, repetindo em 20s..."
+            sleep 20
+          done
+          exit 1
 
       - name: Extract project
         run: |
