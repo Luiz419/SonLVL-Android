@@ -241,6 +241,10 @@ jobs:
           print("Reparo MainPage concluído.")
           PY
 
+      - name: Apply Sonic 2 support and lazy region rendering
+        run: |
+          python3 patches/ApplySonic2Regions.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
@@ -328,6 +332,10 @@ jobs:
               for n in range(max(1, center-5), min(len(lines), center+5)+1):
                   print(f"{n}: {lines[n-1]!r}")
           PY
+
+      - name: Run SonLVL Core regression tests
+        run: |
+          dotnet run --project source/SonLVL-Android-Port/SonLVL.Core.Tests/SonLVL.Core.Tests.csproj --configuration Release
 
       - name: Build APK
         run: |
