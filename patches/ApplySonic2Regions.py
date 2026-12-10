@@ -99,6 +99,11 @@ public static class Sonic2RingCodec
    a.Add(new(x,f&4095,(byte)(((f>>12)&7)+1),(f&0x8000)!=0));}return a;}
  public static IReadOnlyList<LevelMarker> ExpandMarkers(IEnumerable<Sonic2RingGroup> groups,int spacing=24)
  {var a=new List<LevelMarker>();foreach(var g in groups)for(int i=0;i<g.Count;i++)a.Add(new(g.X+(g.Vertical?0:i*spacing),g.Y+(g.Vertical?i*spacing:0)));return a;}
+ public static byte[] WriteGroups(IEnumerable<Sonic2RingGroup> groups,bool terminator=true,ByteOrder o=ByteOrder.BigEndian)
+ {var list=groups.ToArray();var d=new byte[(list.Length+(terminator?1:0))*4];int p=0;
+  void W(int q,ushort v){if(o==ByteOrder.BigEndian){d[q]=(byte)(v>>8);d[q+1]=(byte)v;}else{d[q]=(byte)v;d[q+1]=(byte)(v>>8);}}
+  foreach(var g in list){if(g.Count<1||g.Count>8||g.X<0||g.X>65535||g.Y<0||g.Y>4095)throw new InvalidDataException("Grupo S2 inválido.");
+   W(p,(ushort)g.X);W(p+2,(ushort)(g.Y|((g.Count-1)<<12)|(g.Vertical?0x8000:0)));p+=4;}if(terminator)W(p,0xFFFF);return d;}
 }
 ''',encoding="utf-8")
 
@@ -106,8 +111,10 @@ p=ed/"EditorWorkspace.cs"; s=p.read_text()
 s=s.replace('    public string ObjectLayoutCompression { get; private set; } = "Uncompressed";','    public string ObjectLayoutCompression { get; private set; } = "Uncompressed";\n    public string ObjectLayoutFormat { get; private set; } = "S3K";\n    public LevelSceneRegionCache? RegionCache { get; private set; }',1)
 s=s.replace('        ObjectLayoutCompression = "Uncompressed";','        ObjectLayoutCompression = "Uncompressed"; ObjectLayoutFormat = "S3K"; RegionCache?.Clear(); RegionCache = null;',1)
 s=s.replace('    public void SetObjectSaveTarget(string? path, ByteOrder byteOrder, string compression)\n    { ObjectLayoutSavePath = path; ObjectLayoutByteOrder = byteOrder; ObjectLayoutCompression = compression; }','    public void SetObjectSaveTarget(string? path, ByteOrder byteOrder, string compression, string format = "S3K")\n    { ObjectLayoutSavePath = path; ObjectLayoutByteOrder = byteOrder; ObjectLayoutCompression = compression; ObjectLayoutFormat = format; }\n    public void SetRegionCache(LevelSceneRegionCache? cache) { RegionCache?.Clear(); RegionCache=cache; ScenePixels=null; BackgroundScenePixels=null; }',1)
-s=s.replace('        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null;','        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null; RegionCache?.Clear(); RegionCache=null;',1)
-p.write_text(s)
+ix=s.index("    public void SetImportedFile(")
+ s=s[:ix]+s[ix:].replace("        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null;",
+     "        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null; RegionCache?.Clear(); RegionCache=null;",1)
+ p.write_text(s)
 
 p=ed/"PixelCanvasDrawable.cs"; s=p.read_text()
 needle="        if (workspace.Mode == EditorMode.Art && workspace.ArtPixels is { } art)"
@@ -162,6 +169,8 @@ s=s.replace('ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder)','(s2Objects 
 s=s.replace('_workspace.SetObjectSaveTarget(writableObjectAsset?.Path, byteOrder, objectCompression);','_workspace.SetObjectSaveTarget(writableObjectAsset?.Path, byteOrder, objectCompression, s2Objects ? "S2" : "S3K");',1)
 s=s.replace('''            try { ringMarkers.AddRange(LevelMarkerCodec.ReadSonic3K(await File.ReadAllBytesAsync(asset.Path), byteOrder)); }''','''            try {
                 byte[] rb=await File.ReadAllBytesAsync(asset.Path);
+                string rc=level.Settings.GetValueOrDefault("ringcmp")??project.Settings.GetValueOrDefault("ringcmp")??"Uncompressed";
+                rb=await Task.Run(()=>LevelGraphicsLoader.DecodeResource(rb,rc,project.GameVersion,asset.Path));
                 if(project.GameVersion.Equals("S2",StringComparison.OrdinalIgnoreCase)||project.GameVersion.Equals("S2NA",StringComparison.OrdinalIgnoreCase))
                     ringMarkers.AddRange(Sonic2RingCodec.ExpandMarkers(Sonic2RingCodec.ReadGroups(rb,byteOrder)));
                 else ringMarkers.AddRange(LevelMarkerCodec.ReadSonic3K(rb,byteOrder));
