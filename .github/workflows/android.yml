@@ -69,10 +69,10 @@ jobs:
           text = path.read_text(encoding="utf-8")
 
           old = '''        bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
-              || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);'''
+            || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
           new = '''        bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
-              || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
-          bool s2Layout = layoutFormatName.Equals("S2", StringComparison.OrdinalIgnoreCase);'''
+            || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
+        bool s2Layout = layoutFormatName.Equals("S2", StringComparison.OrdinalIgnoreCase);
           if old in text:
               text = text.replace(old, new, 1)
           elif "bool s2Layout =" not in text:
