@@ -57,6 +57,67 @@ jobs:
           compression-level: 6
           if-no-files-found: error
           
+      - name: Enable Sonic 2 layout and reduce scene memory
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if not files:
+              raise SystemExit("MainPage.cs não encontrado")
+          path = files[0]
+          text = path.read_text(encoding="utf-8")
+
+          old = '''        bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+              || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);'''
+          new = '''        bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+              || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
+          bool s2Layout = layoutFormatName.Equals("S2", StringComparison.OrdinalIgnoreCase);'''
+          if old in text:
+              text = text.replace(old, new, 1)
+          elif "bool s2Layout =" not in text:
+              raise SystemExit("Não foi possível localizar a seleção do formato de layout.")
+
+          text = text.replace(
+              "if (layoutAsset is { Exists: true } && s3kLayout)",
+              "if (layoutAsset is { Exists: true } && (s3kLayout || s2Layout))", 1
+          )
+          old_read = '''                LayoutDocument layout = await Task.Run(() =>
+                    LayoutCodec.Read(layoutBytes, LayoutGameFormat.Sonic3KCombined, byteOrder: byteOrder));
+                _workspace.SetLayout(layout, LayoutGameFormat.Sonic3KCombined);
+                _workspace.SetLayoutSaveTarget(layoutAsset.Path, byteOrder, layoutCompression);
+                status.Add($"Layout S3K carregado: {layout.Foreground.GetLength(0)}×{layout.Foreground.GetLength(1)} frente, {layout.Background.GetLength(0)}×{layout.Background.GetLength(1)} fundo.");'''
+          new_read = '''                LayoutGameFormat format = s2Layout ? LayoutGameFormat.Sonic2Combined : LayoutGameFormat.Sonic3KCombined;
+                LayoutDocument layout = await Task.Run(() =>
+                    LayoutCodec.Read(layoutBytes, format, byteOrder: byteOrder));
+                _workspace.SetLayout(layout, format);
+                _workspace.SetLayoutSaveTarget(layoutAsset.Path, byteOrder, layoutCompression);
+                status.Add($"Layout {format} carregado: {layout.Foreground.GetLength(0)}×{layout.Foreground.GetLength(1)} frente, {layout.Background.GetLength(0)}×{layout.Background.GetLength(1)} fundo.");'''
+          if old_read in text:
+              text = text.replace(old_read, new_read, 1)
+          elif "LayoutGameFormat format = s2Layout ?" not in text:
+              raise SystemExit("Não foi possível localizar a leitura do layout S3K.")
+
+          # Do not allocate two full-resolution byte[,] images for the entire zone
+          # during project loading. Those arrays duplicate the map in RAM and are
+          # especially costly on Android; keep the editable layout and source data.
+          old_compose = '''                    byte[,] composed = LevelSceneComposer.ComposeForeground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
+                    byte[,] background = LevelSceneComposer.ComposeBackground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
+                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks, Foreground: composed, Background: background);'''
+          new_compose = '''                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);'''
+          if old_compose in text:
+              text = text.replace(old_compose, new_compose, 1)
+          elif "Foreground: composed, Background: background" in text:
+              raise SystemExit("A composição integral da fase foi encontrada, mas não corresponde ao trecho esperado.")
+          text = text.replace("                _workspace.SetScenes(sceneData.Foreground, sceneData.Background);\n", "", 1)
+          text = text.replace("                status.Add($"Fase montada: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks, frente e fundo com gráficos reais.");",
+              "                status.Add($"Dados carregados sob demanda: {sceneData.BlockCount} blocos e {sceneData.ChunkCount} chunks. A composição integral da fase foi desativada para reduzir o uso de RAM.");", 1)
+
+          path.write_text(text, encoding="utf-8")
+          print("Sonic 2: leitura/edição/salvamento do layout combinado habilitada.")
+          print("Memória: removidas duas imagens integrais da fase durante a abertura.")
+          PY
+
       - name: Inspect extracted project
         run: |
           python3 - <<'PY'
