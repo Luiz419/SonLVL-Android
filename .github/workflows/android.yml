@@ -203,40 +203,42 @@ jobs:
           print("Erro de arquivo em uso corrigido")
           PY
 
-      - name: Repair stray C# line continuation
+      - name: Repair malformed MainPage C# lines
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          files = [
-              p for p in Path("source").rglob("MainPage.cs")
-              if p.parent.name == "SonLVL.Mobile"
-          ]
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
           if not files:
               raise SystemExit("MainPage.cs nao encontrado")
-
           main = files[0]
-          source = main.read_text(encoding="utf-8")
+          lines = main.read_text(encoding="utf-8").splitlines()
 
-          # Corrige quebras de linha que foram gravadas como os dois
-          # caracteres literais \\ e n no fim do método anterior.
-          malformed = '");\\n    }\\n    private static async Task<string> ExtractProjectArchiveAsync'
-          repaired = '");\n    }\n    private static async Task<string> ExtractProjectArchiveAsync'
-          if malformed in source:
-              source = source.replace(malformed, repaired, 1)
-              print("Quebras literais \\n convertidas em quebras reais.")
+          # A linha da dica de pinça precisa concatenar com a próxima string.
+          for i, line in enumerate(lines):
+              if '"• Pinça: aproxima ou afasta a câmera.\\n"' in line:
+                  if not line.rstrip().endswith("+"):
+                      lines[i] = line + " +"
+                      print(f"Corrigida concatenação da linha {i+1}")
+                  break
 
-          lines = source.splitlines()
-          fixed = 0
-          for i in range(len(lines) - 1):
-              current = lines[i]
-              following = lines[i + 1].lstrip()
-              if current.rstrip().endswith("\\") and following.startswith(("private ", "public ", "protected ", "internal ")):
-                  lines[i] = current.rstrip()[:-1]
-                  fixed += 1
+          # O método DisplayAlert foi gravado com os caracteres literais \\n
+          # no final da linha; separa o fechamento do método em linhas reais.
+          for i, line in enumerate(lines):
+              if "await DisplayAlert(level.Name," in line:
+                  suffix = r'\\n    }\\n'
+                  if line.endswith(suffix):
+                      lines[i] = line[:-len(suffix)]
+                      lines.insert(i + 1, "    }")
+                      print(f"Corrigido fechamento do método na linha {i+1}")
+                  elif r'\\n    }\\n' in line:
+                      lines[i] = line.replace(r'\\n    }\\n', "")
+                      lines.insert(i + 1, "    }")
+                      print(f"Corrigido fechamento do método na linha {i+1}")
+                  break
 
-          main.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print(f"Linhas C# reparadas: {fixed}")
+          main.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          print("Reparo MainPage concluído.")
           PY
 
       - name: Verify C# README string
