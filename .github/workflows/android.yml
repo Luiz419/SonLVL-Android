@@ -216,12 +216,18 @@ jobs:
               raise SystemExit("MainPage.cs nao encontrado")
 
           main = files[0]
-          lines = main.read_text(encoding="utf-8").splitlines()
-          fixed = 0
+          source = main.read_text(encoding="utf-8")
 
-          # C# nao aceita barra invertida como continuacao de linha.
-          # Remove somente uma barra solta no fim da linha imediatamente
-          # anterior a uma declaracao de membro (ex.: private void/Task).
+          # Corrige quebras de linha que foram gravadas como os dois
+          # caracteres literais \\ e n no fim do método anterior.
+          malformed = '");\\n    }\\n    private static async Task<string> ExtractProjectArchiveAsync'
+          repaired = '");\n    }\n    private static async Task<string> ExtractProjectArchiveAsync'
+          if malformed in source:
+              source = source.replace(malformed, repaired, 1)
+              print("Quebras literais \\n convertidas em quebras reais.")
+
+          lines = source.splitlines()
+          fixed = 0
           for i in range(len(lines) - 1):
               current = lines[i]
               following = lines[i + 1].lstrip()
@@ -229,8 +235,7 @@ jobs:
                   lines[i] = current.rstrip()[:-1]
                   fixed += 1
 
-          if fixed:
-              main.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          main.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print(f"Linhas C# reparadas: {fixed}")
           PY
 
