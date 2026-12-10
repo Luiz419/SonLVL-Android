@@ -160,13 +160,20 @@ jobs:
 
           main = main_files[0]
           text = main.read_text()
+
+          # LayoutFormat pode estar sendo passado diretamente ou por outra
+          # sobrecarga/variável. Corrige apenas a chamada antiga exata;
+          # a compilação abaixo valida o código real.
           old = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat);"
           new = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat.Value);"
           if old in text:
               text = text.replace(old, new)
-          elif new not in text:
-              raise SystemExit("Chamada LayoutCodec.Write esperada não encontrada")
-          main.write_text(text)
+              main.write_text(text)
+              print("LayoutCodec.Write atualizado para LayoutFormat.Value")
+          elif new in text:
+              print("LayoutCodec.Write já está corrigido")
+          else:
+              print("Aviso: chamada exata de LayoutCodec.Write não existe neste MainPage.cs; seguindo para validação do compilador.")
 
           print("Correções MAUI aplicadas/verificadas")
           PY
