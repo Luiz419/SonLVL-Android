@@ -203,6 +203,15 @@ ws=ws[:ix]+ws[ix:].replace("        ArtPixels = null; ScenePixels = null; Backgr
 w.write_text(ws)
 
 tests=r/"SonLVL.Core.Tests/Program.cs"; t=tests.read_text()
+# The S3K composition fixture uses block tile 1; provide two 8x8 tiles so
+# tile index 1 exists and fill that second tile with palette index 1.
+t=t.replace(
+    "byte[,] oneTilePixels = new byte[8, 8];\nfor (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) oneTilePixels[x, y] = 1;",
+    "byte[,] oneTilePixels = new byte[16, 8];\nfor (int y = 0; y < 8; y++) for (int x = 8; x < 16; x++) oneTilePixels[x, y] = 1;"
+)
+if "byte[,] oneTilePixels = new byte[16, 8];" not in t:
+ raise SystemExit("Não foi possível corrigir a fixture S3K de composição.")
+tests.write_text(t)
 if "Sonic 2 objects flags round-trip" not in t:
  t+=r'''
 
