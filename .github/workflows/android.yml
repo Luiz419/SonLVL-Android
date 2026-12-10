@@ -1,12 +1,14 @@
 
-name: Build SonLVL Android
+name: Build SonLVL Android # retry after S3K test fixture correction # retry after Python indentation fix # Sonic 2 + lazy-region validation
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'SonLVL-Android-Port-v0.6.zip'
+      - 'SonLVL-Android-Port-v*.zip'
       - 'Platforms/**'
+      - 'assets/**'
+      - 'patches/**'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -26,13 +28,17 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
+          log-accepted-android-sdk-licenses: false   
+      - name: Install .NET 10 isolated
+        run: |
+          mkdir -p "$RUNNER_TEMP/dotnet"
+          curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
+          bash dotnet-install.sh \
+            --channel 10.0 \
+            --install-dir "$RUNNER_TEMP/dotnet"
 
-      - name: Install .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'     
-     
+          echo "$RUNNER_TEMP/dotnet" >> $GITHUB_PATH
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> $GITHUB_ENV
       - name: Install MAUI Android
         working-directory: ${{ runner.temp }}
         run: |
@@ -46,8 +52,63 @@ jobs:
 
       - name: Extract project
         run: |
+          ZIP=$(ls SonLVL-Android-Port-v*.zip | sort -V | tail -n 1)
+          echo "Usando $ZIP"
           mkdir source
-          unzip -q SonLVL-Android-Port-v0.6.zip -d source
+          unzip -q "$ZIP" -d source
+      - name: Upload source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Extracted-Source
+          path: source/
+          compression-level: 6
+          if-no-files-found: error
+          
+      - name: Inspect extracted project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("source")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+
+          print("\n========== PROJECT FILE INVENTORY ==========")
+          print("Total files:", len(files))
+
+          for p in files:
+              print(p)
+
+          print("\n========== C# SOURCE FILES ==========")
+          for p in files:
+              if p.suffix.lower() == ".cs":
+                  print(p)
+
+          terms = (
+              "nemesis", "kosinski", "enigma", "saxman",
+              "comper", "chunk", "tile", "sprite",
+              "object", "mapping", "art", "palette",
+              "layout", "compression", "decompress"
+          )
+
+          print("\n========== GRAPHICS / FORMAT SEARCH ==========")
+
+          for p in files:
+              if p.suffix.lower() not in (
+                  ".cs", ".csproj", ".props", ".targets"
+              ):
+                  continue
+
+              try:
+                  lines = p.read_text(errors="ignore").splitlines()
+              except OSError:
+                  continue
+
+              for number, line in enumerate(lines, 1):
+                  if any(term in line.lower() for term in terms):
+                      print(f"{p}:{number}: {line.strip()[:240]}")
+
+          PY
+
       - name: Fix LayoutCodec
         run: |
           python3 - <<'PY'
@@ -81,37 +142,28 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          pixel_files = list(Path("source").rglob("PixelCanvasDrawable.cs"))
-          main_files = [
-              p for p in Path("source").rglob("MainPage.cs")
-              if p.parent.name == "SonLVL.Mobile"
-          ]
+          for pixel in Path("source").rglob("PixelCanvasDrawable.cs"):
+              text = pixel.read_text(encoding="utf-8")
+              new = text.replace("canvas.Scale(zoom);", "canvas.Scale(zoom, zoom);")
+              new = new.replace(
+                  "canvas.Scale((float)workspace.Zoom);",
+                  "canvas.Scale((float)workspace.Zoom, (float)workspace.Zoom);")
+              if new != text:
+                  pixel.write_text(new, encoding="utf-8")
+                  print("Scale corrigido:", pixel)
 
-          if not pixel_files or not main_files:
-              raise SystemExit("Arquivos MAUI não encontrados")
+          for main in Path("source").rglob("MainPage.cs"):
+              if main.parent.name != "SonLVL.Mobile":
+                  continue
+              text = main.read_text(encoding="utf-8")
+              old = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat);"
+              new = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat.Value);"
+              if old in text:
+                  main.write_text(text.replace(old, new), encoding="utf-8")
+                  print("LayoutCodec.Write corrigido")
 
-          pixel = pixel_files[0]
-          text = pixel.read_text()
-          old = "canvas.Scale((float)workspace.Zoom);"
-          new = "canvas.Scale((float)workspace.Zoom, (float)workspace.Zoom);"
-
-          if old not in text:
-              raise SystemExit("Chamada Scale esperada não encontrada")
-          pixel.write_text(text.replace(old, new))
-
-          main = main_files[0]
-          text = main.read_text()
-          old = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat);"
-          new = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat.Value);"
-
-          if old not in text:
-              raise SystemExit("Chamada LayoutCodec.Write esperada não encontrada")
-          main.write_text(text.replace(old, new))
-
-          print("Dois erros MAUI corrigidos")
+          print("Verificacao concluida")
           PY
-
-
 
       - name: Fix file in use error
         run: |
@@ -137,6 +189,72 @@ jobs:
           print("Erro de arquivo em uso corrigido")
           PY
 
+      - name: Repair malformed MainPage C# lines
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if not files:
+              raise SystemExit("MainPage.cs nao encontrado")
+          main = files[0]
+          lines = main.read_text(encoding="utf-8").splitlines()
+
+          # A linha da dica de pinça precisa concatenar com a próxima string.
+          for i, line in enumerate(lines):
+              if '"• Pinça: aproxima ou afasta a câmera.\\n"' in line:
+                  if not line.rstrip().endswith("+"):
+                      lines[i] = line + " +"
+                      print(f"Corrigida concatenação da linha {i+1}")
+                  break
+
+          # O método DisplayAlert foi gravado com os caracteres literais \\n
+          # no final da linha; separa o fechamento do método em linhas reais.
+          for i, line in enumerate(lines):
+              if "await DisplayAlert(level.Name," in line:
+                  suffix = r'\n    }\n'
+                  if line.endswith(suffix):
+                      lines[i] = line[:-len(suffix)]
+                      lines.insert(i + 1, "    }")
+                      print(f"Corrigido fechamento do método na linha {i+1}")
+                  elif r'\n    }\n' in line:
+                      lines[i] = line.replace(r'\n    }\n', "")
+                      lines.insert(i + 1, "    }")
+                      print(f"Corrigido fechamento do método na linha {i+1}")
+                  break
+
+          main.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("Reparo MainPage concluído.")
+          PY
+
+      - name: Apply Sonic 2 support and lazy region rendering
+        run: |
+          python3 patches/ApplySonic2Regions.py
+
+      - name: Apply performance patches
+        run: |
+          python3 patches/ApplyPerformance.py
+
+      - name: Verify C# README string
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+          if not files:
+              raise SystemExit("MainPage.cs nao encontrado")
+
+          text = files[0].read_text(encoding="utf-8")
+          # C# compilation below is the authoritative syntax validation.
+          if 'writer.Write("Exportação SonLVL Mobile.' not in text:
+              raise SystemExit("Trecho de exportacao README nao encontrado")
+
+          print("Trecho de exportacao encontrado; sintaxe sera validada pelo build C#.")
+          PY
+
       - name: Add Android platform files
         run: |
           PROJDIR=$(dirname "$(grep -rl --include='*.csproj' 'net10.0-android' source | head -n 1)")
@@ -159,6 +277,56 @@ jobs:
 
           echo "PROJECT=$PROJECT" >> $GITHUB_ENV
 
+      - name: Install SVG converter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+
+      - name: Install Android launcher icon
+        run: |
+          PROJECT_DIR="$(dirname "$PROJECT")"
+          ICON_DIR="$PROJECT_DIR/Resources/AppIcon"
+          mkdir -p "$ICON_DIR"
+          rsvg-convert -w 512 -h 512 assets/appicon.svg -o "$ICON_DIR/appicon.png"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          project = Path(os.environ["PROJECT"])
+          icon = project.parent / "Resources" / "AppIcon" / "appicon.png"
+          raw = icon.read_bytes()
+          if not raw.startswith(bytes([137,80,78,71,13,10,26,10])) or b"IEND" not in raw[-16:]:
+              raise SystemExit("PNG convertido do ícone inválido")
+          csproj = project.read_text(encoding="utf-8")
+          csproj = re.sub(r'<MauiIcon\b[^>]*/>', '', csproj)
+          addition = '''
+            <ItemGroup>
+              <MauiIcon Include="Resources/AppIcon/appicon.png" />
+            </ItemGroup>
+          '''
+          if "</Project>" not in csproj:
+              raise SystemExit("Fechamento Project não encontrado no csproj")
+          project.write_text(csproj.replace("</Project>", addition + "\n</Project>"), encoding="utf-8")
+          print(f"Ícone PNG convertido instalado: {icon} ({len(raw)} bytes)")
+          PY
+
+      - name: Diagnose MainPage syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if not files:
+              raise SystemExit("MainPage.cs não encontrado")
+          lines = files[0].read_text(encoding="utf-8").splitlines()
+          for center in (269, 617):
+              print(f"\\n===== MainPage.cs linhas {center-5} a {center+5} =====")
+              for n in range(max(1, center-5), min(len(lines), center+5)+1):
+                  print(f"{n}: {lines[n-1]!r}")
+          PY
+
+      - name: Run SonLVL Core regression tests
+        run: |
+          dotnet run --project source/SonLVL-Android-Port/SonLVL.Core.Tests/SonLVL.Core.Tests.csproj --configuration Release
+
       - name: Build APK
         run: |
           dotnet build "$PROJECT" \
@@ -173,3 +341,30 @@ jobs:
           name: SonLVL-Mobile-APK
           path: source/**/bin/Debug/net10.0-android/*.apk
           if-no-files-found: error
+
+      - name: Build optimized Release APK (experimental)
+        continue-on-error: true
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/sonlvl.keystore" -alias sonlvl \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android -dname "CN=SonLVL Mobile"
+          dotnet publish "$PROJECT" \
+            -f net10.0-android \
+            -c Release \
+            -p:AndroidPackageFormat=apk \
+            -p:EmbedAssembliesIntoApk=true \
+            -p:RunAOTCompilation=false \
+            -p:AndroidEnableProfiledAot=false \
+            -p:PublishTrimmed=false \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/sonlvl.keystore" \
+            -p:AndroidSigningStorePass=android \
+            -p:AndroidSigningKeyAlias=sonlvl \
+            -p:AndroidSigningKeyPass=android
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Mobile-APK-Release
+          path: source/**/bin/Release/net10.0-android/publish/*-Signed.apk
+          if-no-files-found: warn
