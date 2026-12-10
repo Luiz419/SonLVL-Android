@@ -8,6 +8,7 @@ on:
       - 'SonLVL-Android-Port-v0.6.zip'
       - 'Platforms/**'
       - 'assets/**'
+      - 'patches/**'
       - '.github/workflows/android.yml'
 
 jobs:
