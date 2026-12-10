@@ -203,6 +203,37 @@ jobs:
           print("Erro de arquivo em uso corrigido")
           PY
 
+      - name: Repair stray C# line continuation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+          if not files:
+              raise SystemExit("MainPage.cs nao encontrado")
+
+          main = files[0]
+          lines = main.read_text(encoding="utf-8").splitlines()
+          fixed = 0
+
+          # C# nao aceita barra invertida como continuacao de linha.
+          # Remove somente uma barra solta no fim da linha imediatamente
+          # anterior a uma declaracao de membro (ex.: private void/Task).
+          for i in range(len(lines) - 1):
+              current = lines[i]
+              following = lines[i + 1].lstrip()
+              if current.rstrip().endswith("\\\\") and following.startswith(("private ", "public ", "protected ", "internal ")):
+                  lines[i] = current.rstrip()[:-1]
+                  fixed += 1
+
+          if fixed:
+              main.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          print(f"Linhas C# reparadas: {fixed}")
+          PY
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
