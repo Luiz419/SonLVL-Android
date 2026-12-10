@@ -186,6 +186,13 @@ s=s.replace('''AddBytes(archive, "Objects_S3K.bin", ObjectLayoutCodec.WriteSonic
                         _workspace.ObjectLayoutFormat=="S2"?ObjectLayoutCodec.WriteSonic2(_workspace.Objects):ObjectLayoutCodec.WriteSonic3K(_workspace.Objects));''',1)
 main.write_text(s)
 
+# Imported standalone files must also release an old zone cache.
+w=ed/"EditorWorkspace.cs"; ws=w.read_text()
+ix=ws.index("    public void SetImportedFile(")
+ws=ws[:ix]+ws[ix:].replace("        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null;",
+    "        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null; RegionCache?.Clear(); RegionCache=null;",1)
+w.write_text(ws)
+
 tests=r/"SonLVL.Core.Tests/Program.cs"; t=tests.read_text()
 if "Sonic 2 objects flags round-trip" not in t:
  t+=r'''
