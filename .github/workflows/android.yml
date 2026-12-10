@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'SonLVL-Android-Port-v0.3.zip'
+      - 'SonLVL-Android-Port-v0.6.zip'
       - 'Platforms/**'
       - '.github/workflows/android.yml'
 
@@ -47,7 +47,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir source
-          unzip -q SonLVL-Android-Port-v0.3.zip -d source
+          unzip -q SonLVL-Android-Port-v0.6.zip -d source
       - name: Fix LayoutCodec
         run: |
           python3 - <<'PY'
