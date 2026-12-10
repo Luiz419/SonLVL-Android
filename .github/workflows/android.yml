@@ -237,7 +237,7 @@ jobs:
                       print(f"Corrigido fechamento do método na linha {i+1}")
                   break
 
-          main.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          main.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("Reparo MainPage concluído.")
           PY
 
