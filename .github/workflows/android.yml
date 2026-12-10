@@ -1,5 +1,5 @@
 
-name: Build SonLVL Android
+name: Build SonLVL Android # Sonic 2 + lazy-region validation
 
 on:
   workflow_dispatch:
