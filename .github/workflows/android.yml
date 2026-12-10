@@ -230,7 +230,7 @@ jobs:
                   fixed += 1
 
           if fixed:
-              main.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+              main.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print(f"Linhas C# reparadas: {fixed}")
           PY
 
