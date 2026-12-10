@@ -226,13 +226,13 @@ jobs:
           # no final da linha; separa o fechamento do método em linhas reais.
           for i, line in enumerate(lines):
               if "await DisplayAlert(level.Name," in line:
-                  suffix = r'\\n    }\\n'
+                  suffix = r'\n    }\n'
                   if line.endswith(suffix):
                       lines[i] = line[:-len(suffix)]
                       lines.insert(i + 1, "    }")
                       print(f"Corrigido fechamento do método na linha {i+1}")
-                  elif r'\\n    }\\n' in line:
-                      lines[i] = line.replace(r'\\n    }\\n', "")
+                  elif r'\n    }\n' in line:
+                      lines[i] = line.replace(r'\n    }\n', "")
                       lines.insert(i + 1, "    }")
                       print(f"Corrigido fechamento do método na linha {i+1}")
                   break
