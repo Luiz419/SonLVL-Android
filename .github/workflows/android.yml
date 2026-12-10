@@ -82,6 +82,10 @@ jobs:
               "if (layoutAsset is { Exists: true } && s3kLayout)",
               "if (layoutAsset is { Exists: true } && (s3kLayout || s2Layout))", 1
           )
+          text = text.replace(
+              '?? project.Settings.GetValueOrDefault("layoutcmp") ?? "Uncompressed";',
+              '?? project.Settings.GetValueOrDefault("layoutcmp") ?? (s2Layout ? "Kosinski" : "Uncompressed");', 1
+          )
           old_read = '''                LayoutDocument layout = await Task.Run(() =>
                     LayoutCodec.Read(layoutBytes, LayoutGameFormat.Sonic3KCombined, byteOrder: byteOrder));
                 _workspace.SetLayout(layout, LayoutGameFormat.Sonic3KCombined);
