@@ -1,1 +1,167 @@
 
+name: Build SonLVL Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'SonLVL-Android-Port-v0.3.zip'
+      - 'Platforms/**'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'    
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install MAUI Android
+        run: dotnet workload install maui-android
+
+      - name: Extract project
+        run: |
+          mkdir source
+          unzip -q SonLVL-Android-Port-v0.3.zip -d source
+      - name: Fix LayoutCodec
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              p for p in Path("source").rglob("LayoutCodec.cs")
+              if p.parent.parent.name == "SonLVL.Core"
+          ]
+
+          if not files:
+              raise SystemExit("LayoutCodec.cs não encontrado")
+
+          file = files[0]
+          text = file.read_text()
+
+          text = text.replace(
+              "Math.Min(U16(raw, 4, order), 32)",
+              "Math.Min((int)U16(raw, 4, order), 32)"
+          )
+          text = text.replace(
+              "Math.Min(U16(raw, 6, order), 32)",
+              "Math.Min((int)U16(raw, 6, order), 32)"
+          )
+
+          file.write_text(text)
+          print("LayoutCodec corrigido:", file)
+          PY
+      - name: Fix MAUI compile errors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          pixel_files = list(Path("source").rglob("PixelCanvasDrawable.cs"))
+          main_files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+
+          if not pixel_files or not main_files:
+              raise SystemExit("Arquivos MAUI não encontrados")
+
+          pixel = pixel_files[0]
+          text = pixel.read_text()
+          old = "canvas.Scale((float)workspace.Zoom);"
+          new = "canvas.Scale((float)workspace.Zoom, (float)workspace.Zoom);"
+
+          if old not in text:
+              raise SystemExit("Chamada Scale esperada não encontrada")
+          pixel.write_text(text.replace(old, new))
+
+          main = main_files[0]
+          text = main.read_text()
+          old = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat);"
+          new = "LayoutCodec.Write(_workspace.Layout, _workspace.LayoutFormat.Value);"
+
+          if old not in text:
+              raise SystemExit("Chamada LayoutCodec.Write esperada não encontrada")
+          main.write_text(text.replace(old, new))
+
+          print("Dois erros MAUI corrigidos")
+          PY
+
+
+
+      - name: Fix file in use error
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          main_files = [
+              p for p in Path("source").rglob("MainPage.cs")
+              if p.parent.name == "SonLVL.Mobile"
+          ]
+          if not main_files:
+              raise SystemExit("MainPage.cs nao encontrado")
+
+          main = main_files[0]
+          text = main.read_text()
+          pattern = r"(await input\.CopyToAsync\(output\);)(\s*string extension)"
+          repl = r"\1 await output.DisposeAsync(); await input.DisposeAsync();\2"
+          new_text, count = re.subn(pattern, repl, text, count=1)
+          if count != 1:
+              raise SystemExit("Trecho de copia do arquivo nao encontrado")
+          main.write_text(new_text)
+          print("Erro de arquivo em uso corrigido")
+          PY
+
+      - name: Add Android platform files
+        run: |
+          PROJDIR=$(dirname "$(grep -rl --include='*.csproj' 'net10.0-android' source | head -n 1)")
+          mkdir -p "$PROJDIR/Platforms/Android"
+          cp Platforms/Android/MainActivity.cs "$PROJDIR/Platforms/Android/"
+          cp Platforms/Android/MainApplication.cs "$PROJDIR/Platforms/Android/"
+          echo "Arquivos copiados para $PROJDIR/Platforms/Android"
+          ls -la "$PROJDIR/Platforms/Android"
+
+      - name: Find MAUI project
+        run: |
+          PROJECT=$(grep -rl \
+            --include='*.csproj' \
+            'net10.0-android' source | head -n 1)
+
+          if [ -z "$PROJECT" ]; then
+            echo "MAUI Android project not found"
+            exit 1
+          fi
+
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          dotnet build "$PROJECT" \
+            -f net10.0-android \
+            -c Debug \
+            -p:AndroidPackageFormat=apk \
+            -p:EmbedAssembliesIntoApk=true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Mobile-APK
+          path: source/**/bin/Debug/net10.0-android/*.apk
+          if-no-files-found: error
