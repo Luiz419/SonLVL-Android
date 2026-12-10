@@ -112,9 +112,9 @@ s=s.replace('    public string ObjectLayoutCompression { get; private set; } = "
 s=s.replace('        ObjectLayoutCompression = "Uncompressed";','        ObjectLayoutCompression = "Uncompressed"; ObjectLayoutFormat = "S3K"; RegionCache?.Clear(); RegionCache = null;',1)
 s=s.replace('    public void SetObjectSaveTarget(string? path, ByteOrder byteOrder, string compression)\n    { ObjectLayoutSavePath = path; ObjectLayoutByteOrder = byteOrder; ObjectLayoutCompression = compression; }','    public void SetObjectSaveTarget(string? path, ByteOrder byteOrder, string compression, string format = "S3K")\n    { ObjectLayoutSavePath = path; ObjectLayoutByteOrder = byteOrder; ObjectLayoutCompression = compression; ObjectLayoutFormat = format; }\n    public void SetRegionCache(LevelSceneRegionCache? cache) { RegionCache?.Clear(); RegionCache=cache; ScenePixels=null; BackgroundScenePixels=null; }',1)
 ix=s.index("    public void SetImportedFile(")
- s=s[:ix]+s[ix:].replace("        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null;",
-     "        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null; RegionCache?.Clear(); RegionCache=null;",1)
- p.write_text(s)
+s=s[:ix]+s[ix:].replace("        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null;",
+    "        ArtPixels = null; ScenePixels = null; BackgroundScenePixels = null; RegionCache?.Clear(); RegionCache=null;",1)
+p.write_text(s)
 
 p=ed/"PixelCanvasDrawable.cs"; s=p.read_text()
 needle="        if (workspace.Mode == EditorMode.Art && workspace.ArtPixels is { } art)"
