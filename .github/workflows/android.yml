@@ -225,7 +225,7 @@ jobs:
           for i in range(len(lines) - 1):
               current = lines[i]
               following = lines[i + 1].lstrip()
-              if current.rstrip().endswith("\\\\") and following.startswith(("private ", "public ", "protected ", "internal ")):
+              if current.rstrip().endswith("\\") and following.startswith(("private ", "public ", "protected ", "internal ")):
                   lines[i] = current.rstrip()[:-1]
                   fixed += 1
 
