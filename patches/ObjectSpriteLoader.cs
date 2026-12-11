@@ -17,7 +17,8 @@ internal static class ObjectSpriteLoader
     {
         [("S1", 0x25)] = new[] { "rings.bin", "ring.nem" },
         [("S1", 0x22)] = new[] { "buzzbomb.bin", "buzz bomber.nem" },
-        [("S2", 0x22)] = new[] { "ring.nem", "ring.bin" }
+        [("S2", 0x25)] = new[] { "Ring.nem", "Ring.bin" },
+        [("S2", 0x4B)] = new[] { "Buzzer.nem", "Buzzer.bin" }
     };
 
     public static async Task<IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite>> LoadAsync(
@@ -102,7 +103,7 @@ internal static class ObjectSpriteLoader
                 .Select(p => (Path: p, Score: Similarity(normalized, NormalizeName(Path.GetFileNameWithoutExtension(p)))))
                 .OrderByDescending(x => x.Score).Where(x => x.Score >= 0.55).Select(x => x.Path).FirstOrDefault();
             if (art is null) return null;
-            return new AssetPair(mapping, art, subtype, null);
+            return new AssetPair(mapping, art, 0, null);
         }
 
         string mapPath = game switch
@@ -125,6 +126,8 @@ internal static class ObjectSpriteLoader
             }
         }
 
+        if (artPath is null && game == "S2")
+            artPath = FindS2Art(root, hex);
         if (artPath is null && game == "S1")
         {
             Match title = Regex.Match(mapText, @"(?im)^\s*;\s*Sprite mappings\s*-\s*(.+?)\s*$");
@@ -141,7 +144,43 @@ internal static class ObjectSpriteLoader
             }
         }
         if (artPath is null) return null;
-        return new AssetPair(mapPath, artPath, subtype, game == "S2" ? "Map_obj" + hex : null);
+        string? frameLabel = null;
+        if (game == "S2")
+        {
+            Match frame = Regex.Match(mapText, @"(?im)^\s*(Map_obj" + hex + @"_[A-Fa-f0-9]+):\s*spriteHeader");
+            if (!frame.Success) return null;
+            frameLabel = frame.Groups[1].Value;
+        }
+        return new AssetPair(mapPath, artPath, 0, frameLabel);
+    }
+
+    private static string? FindS2Art(string root, string hex)
+    {
+        string source = Path.Combine(root, "s2.asm");
+        if (!File.Exists(source)) return null;
+        string asm = File.ReadAllText(source);
+        Match label = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
+        if (!label.Success) return null;
+        int start = label.Index + label.Length;
+        Match next = Regex.Match(asm[start..], @"(?im)^\s*(?:;\s*Object\s+[0-9A-F]+|Obj[0-9A-F]{2}:)");
+        string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 16000));
+        Match art = Regex.Match(body, @"ArtTile_ArtNem_([A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
+        if (!art.Success) return null;
+        string token = NormalizeName(art.Groups[1].Value);
+        var folders = new[] { Path.Combine(root, "art", "nemesis"), Path.Combine(root, "art", "uncompressed") };
+        foreach (string folder in folders)
+        {
+            if (!Directory.Exists(folder)) continue;
+            string? exact = Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly)
+                .FirstOrDefault(p => NormalizeName(Path.GetFileNameWithoutExtension(p)) == token);
+            if (exact is not null) return exact;
+        }
+        return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Where(p => !p.Contains("SonLVL INI Files", StringComparison.OrdinalIgnoreCase))
+            .Where(p => p.Contains(Path.DirectorySeparatorChar + "art" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p => Similarity(token, NormalizeName(Path.GetFileNameWithoutExtension(p))))
+            .Select(p => (Path: p, Score: Similarity(token, NormalizeName(Path.GetFileNameWithoutExtension(p)))))
+            .FirstOrDefault(x => x.Score >= 0.72).Path;
     }
 
     private static string? FindS3KObjectName(string root, byte id)
@@ -173,8 +212,14 @@ internal static class ObjectSpriteLoader
     {
         if (a.Length == 0 || b.Length == 0) return 0;
         if (a == b || a.Contains(b) || b.Contains(a)) return 1;
-        int common = a.Intersect(b).Count();
-        return (double)common / Math.Max(a.Length, b.Length);
+        int[,] d = new int[a.Length + 1, b.Length + 1];
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 1; i <= a.Length; i++)
+        for (int j = 1; j <= b.Length; j++)
+            d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
+                d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+        return 1.0 - (double)d[a.Length, b.Length] / Math.Max(a.Length, b.Length);
     }
 
     private static async Task<ObjectSprite?> DecodePairAsync(AssetPair pair, string game, byte subtype,
