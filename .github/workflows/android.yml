@@ -406,6 +406,20 @@ jobs:
           echo "Running core regression tests: $TEST_PROJECT"
           dotnet run --project "$TEST_PROJECT" --configuration Release
 
+      - name: Diagnose transformed MainPage build error
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if len(files) != 1:
+              raise SystemExit(f"Esperava um MainPage.cs; encontrei {len(files)}")
+          lines = files[0].read_text(encoding="utf-8").splitlines()
+          for center in (462,):
+              print(f"===== MainPage.cs {center-5}..{center+5} =====")
+              for n in range(max(1, center-5), min(len(lines), center+5)+1):
+                  print(f"{n}: {lines[n-1]!r}")
+          PY
+
       - name: Build APK
         run: |
           dotnet build "$PROJECT" \
