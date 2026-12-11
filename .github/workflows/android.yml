@@ -259,6 +259,10 @@ jobs:
         run: |
           python3 patches/ApplyObjectSpriteRendering.py
 
+      - name: Apply sprite visual fixes and level options
+        run: |
+          python3 patches/ApplyVisualPolish.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
