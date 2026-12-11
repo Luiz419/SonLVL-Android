@@ -9,6 +9,9 @@ p = mobile / "EditorWorkspace.cs"
 s = p.read_text(encoding="utf-8")
 anchor = "    private readonly List<LevelObject> _objects = new();"
 add = """    private readonly Dictionary<(byte Id, byte SubType), ObjectSprite> _objectSprites = new();
+    private ObjectSprite? _playerSprite;
+    internal ObjectSprite? PlayerSprite => _playerSprite;
+    internal void SetPlayerSprite(ObjectSprite? sprite) => _playerSprite = sprite;
     internal bool TryGetObjectSprite(byte id, byte subtype, out ObjectSprite sprite) =>
         _objectSprites.TryGetValue((id, subtype), out sprite!);
     internal void SetObjectSprites(IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite> sprites)
@@ -139,7 +142,19 @@ if "bool s1Objects = objectFormat" not in s:
 s = s.replace("(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
               "(s1Objects || s2Objects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))", 1)
 s = s.replace('s2Objects ? "S2" : "S3K"', 's1Objects ? "S1" : s2Objects ? "S2" : "S3K"', 1)
-anchor = "        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
+anchor = "        if (_workspace.StartPositions.Count > 0)
+        {
+            try
+            {
+                var playerSprite = await Task.Run(async () => await ObjectSpriteLoader.LoadPlayerAsync(
+                    project.ConfigPath, project.GameVersion, loadedGraphics?.Palette ?? _workspace.ArtPalette));
+                _workspace.SetPlayerSprite(playerSprite);
+                if (playerSprite is not null) status.Add("Sprite do Sonic carregado diretamente da decompilação.");
+            }
+            catch (Exception ex) { status.Add("Sprite do Sonic não carregado: " + ex.Message); }
+        }
+
+        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
 load = """        if (_workspace.Objects.Count > 0)
         {
             try
