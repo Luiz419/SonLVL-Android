@@ -220,7 +220,7 @@ internal static class ObjectSpriteLoader
         int start = objectLabel.Index + objectLabel.Length;
         Match nextObject = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
         string body = asm.Substring(start, nextObject.Success ? nextObject.Index : Math.Min(asm.Length - start, 24000));
-        Match pointer = Regex.Match(body, @"#(Obj" + hex + @"_Map[A-Za-z0-9_]*|Map_[A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
+        Match pointer = Regex.Match(body, @"#(Obj" + hex + @"_[A-Za-z0-9_]*Map[A-Za-z0-9_]*|Map_[A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
         if (pointer.Success)
         {
             string label = Regex.Escape(pointer.Groups[1].Value);
@@ -248,8 +248,11 @@ internal static class ObjectSpriteLoader
         Match next = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
         string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 24000));
         Match tile = Regex.Match(body, @"make_art_tile\s*\([^,]+,\s*(\d+)\s*,", RegexOptions.IgnoreCase);
+        if (!tile.Success)
+            tile = Regex.Match(asm, @"(?im)subObjData\s+Obj" + hex + @"_[A-Za-z0-9_]*\s*,\s*make_art_tile\s*\([^,]+,\s*(\d+)\s*,", RegexOptions.IgnoreCase);
         return tile.Success && int.TryParse(tile.Groups[1].Value, out int line) ? Math.Clamp(line, 0, 3) : 0;
     }
+
     private static string? FindS2Art(string root, string hex)
     {
         string source = Path.Combine(root, "s2.asm");
@@ -261,10 +264,10 @@ internal static class ObjectSpriteLoader
         Match next = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
         string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 24000));
         Match art = Regex.Match(body, @"ArtTile_ArtNem_([A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
+        if (!art.Success)
+            art = Regex.Match(asm, @"(?im)subObjData\s+Obj" + hex + @"_[A-Za-z0-9_]*\s*,\s*make_art_tile\s*\(ArtTile_ArtNem_([A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
         if (!art.Success) return null;
         string symbol = "ArtNem_" + art.Groups[1].Value;
-        // Resolve the actual BINCLUDE path from the symbol definition. Asset names
-        // often add suffixes such as "enemy" and are not reliably fuzzy-matchable.
         Match include = Regex.Match(asm, @"(?im)^" + Regex.Escape(symbol) + @":\s*(?:BINCLUDE|incbin)\s+""([^""]+)""");
         if (include.Success)
         {
