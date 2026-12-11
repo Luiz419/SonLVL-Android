@@ -3,9 +3,33 @@ and tap-to-place objects. Runs after ApplyPerformance.py."""
 from pathlib import Path
 import shutil
 
-root = Path("source/SonLVL-Android-Port")
-if not root.exists():
-    raise SystemExit("Pasta extraida do SonLVL nao encontrada")
+# Discover the extracted project by its structure, not by the ZIP's folder name.
+source = Path("source")
+candidates = []
+for core_dir in source.rglob("SonLVL.Core"):
+    root_candidate = core_dir.parent
+    required = (
+        root_candidate / "SonLVL.Mobile" / "MainPage.cs",
+        root_candidate / "SonLVL.Mobile" / "Editor",
+        root_candidate / "SonLVL.Core.Tests" / "Program.cs",
+        core_dir / "Formats",
+    )
+    if all(path.exists() for path in required):
+        candidates.append(root_candidate)
+
+if len(candidates) != 1:
+    print("Raizes candidatas encontradas:")
+    for candidate in candidates:
+        print(" -", candidate)
+    print("Projetos C# encontrados em source/:")
+    for path in sorted(source.rglob("*.csproj")):
+        print(" -", path)
+    raise SystemExit(
+        f"Esperava exatamente uma raiz SonLVL Android compativel; encontrei {len(candidates)}."
+    )
+
+root = candidates[0]
+print("Projeto SonLVL localizado para layout:", root)
 editor = root / "SonLVL.Mobile/Editor"
 main_page = root / "SonLVL.Mobile/MainPage.cs"
 
