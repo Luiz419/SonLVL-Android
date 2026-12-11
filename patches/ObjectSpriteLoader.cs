@@ -109,7 +109,7 @@ internal static class ObjectSpriteLoader
         string mapPath = game switch
         {
             "S1" => Path.Combine(root, "_maps", "obj" + hex.ToLowerInvariant() + ".asm"),
-            "S2" => Path.Combine(root, "mappings", "sprite", "obj" + hex + ".asm"),
+            "S2" => FindS2Mapping(root, hex) ?? "",
             _ => ""
         };
         if (mapPath.Length == 0 || !File.Exists(mapPath)) return null;
@@ -152,6 +152,22 @@ internal static class ObjectSpriteLoader
             frameLabel = frame.Groups[1].Value;
         }
         return new AssetPair(mapPath, artPath, 0, frameLabel);
+    }
+
+    private static string? FindS2Mapping(string root, string hex)
+    {
+        string source = Path.Combine(root, "s2.asm");
+        if (!File.Exists(source)) return null;
+        string asm = File.ReadAllText(source);
+        Match label = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
+        if (!label.Success) return null;
+        int start = label.Index + label.Length;
+        Match next = Regex.Match(asm[start..], @"(?im)^\s*(?:;\s*Object\s+[0-9A-F]+|Obj[0-9A-F]{2}:)");
+        string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 16000));
+        Match include = Regex.Match(body, @"include\s+""(mappings/sprite/[^""]+\.asm)""", RegexOptions.IgnoreCase);
+        if (!include.Success) return null;
+        string path = Path.Combine(root, include.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(path) ? path : null;
     }
 
     private static string? FindS2Art(string root, string hex)
