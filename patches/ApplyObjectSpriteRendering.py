@@ -26,12 +26,15 @@ add = """    private readonly Dictionary<(byte Id, byte SubType), ObjectSprite> 
 if "TryGetObjectSprite" not in s:
     if anchor not in s: raise SystemExit("EditorWorkspace insertion point not found")
     s = s.replace(anchor, add + anchor, 1)
-s = s.replace("_objects.Clear();\n        _objectNames.Clear();", "_objects.Clear();\n        _objectSprites.Clear();\n        _playerSprite = null;\n        _objectNames.Clear();", 1)
+s = s.replace("_objects.Clear();\n        _objectNames.Clear();", "_objects.Clear();\n        _objectSprites.Clear();\n        _playerSprite = null;\n        _ringSprite = null;\n        _objectNames.Clear();", 1)
 p.write_text(s, encoding="utf-8")
 
 # Render the real indexed sprite; retain the marker for unsupported definitions.
 p = mobile / "PixelCanvasDrawable.cs"
 s = p.read_text(encoding="utf-8")
+ring_marker = "            DrawMarkers(canvas, workspace.Rings, left, top, right, bottom, Color.FromArgb(\"#42D392\"), false);"
+if ring_marker in s:
+    s = s.replace(ring_marker, "            DrawRingSprites(canvas, workspace.Rings, left, top, right, bottom);", 1)
 old = """            bool selected = i == workspace.SelectedObjectIndex;
             canvas.FillColor = selected ? Color.FromArgb("#FFE08A") : Color.FromArgb("#FF6B6B");
             canvas.FillCircle(x, y, selected ? 5.5f : 4f);
