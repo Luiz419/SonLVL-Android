@@ -12,7 +12,8 @@ internal static class ObjectSpriteLoader
 {
     public static async Task<IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite>> LoadAsync(
         IEnumerable<SonLvlObjectDefinition> definitions, IReadOnlyList<LevelObject> placed,
-        string gameVersion, uint[] palette, CancellationToken token = default)
+        string gameVersion, uint[] palette, CancellationToken token = default,
+        ICollection<string>? diagnostics = null)
     {
         var result = new Dictionary<(byte, byte), ObjectSprite>();
         foreach (var key in placed.Select(o => (o.Id, o.SubType)).Distinct())
@@ -20,13 +21,21 @@ internal static class ObjectSpriteLoader
             token.ThrowIfCancellationRequested();
             var def = definitions.FirstOrDefault(d => byte.TryParse(d.Id, NumberStyles.HexNumber,
                 CultureInfo.InvariantCulture, out var id) && id == key.Id && d.XmlExists && d.XmlPath is not null);
-            if (def?.XmlPath is null) continue;
+            if (def?.XmlPath is null)
+            {
+                diagnostics?.Add($"ID {key.Id:X2} SubType {key.SubType:X2}: definição XML não encontrada.");
+                continue;
+            }
             try
             {
                 var sprite = await LoadOneAsync(def.XmlPath, key.SubType, gameVersion, palette, token);
                 if (sprite is not null) result[key] = sprite;
+                else diagnostics?.Add($"{def.Name} (ID {key.Id:X2}): definição sem arte/mapeamento ASM compatível.");
             }
-            catch { /* Unsupported object assets fall back to their selection marker. */ }
+            catch (Exception ex)
+            {
+                diagnostics?.Add($"{def.Name} (ID {key.Id:X2}): {ex.GetType().Name}: {ex.Message}");
+            }
         }
         return result;
     }
