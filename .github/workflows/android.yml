@@ -436,7 +436,7 @@ jobs:
           project = Path(os.environ["PROJECT"])
           text = project.read_text(encoding="utf-8")
           if "Microsoft.Maui.Controls" not in text:
-              item = '  <ItemGroup>\\n    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />\\n  </ItemGroup>\\n'
+              item = '  <ItemGroup>\n    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />\n  </ItemGroup>\n'
               text = text.replace("</Project>", item + "</Project>")
               project.write_text(text, encoding="utf-8")
               print("Microsoft.Maui.Controls 10.0.110 adicionado.")
