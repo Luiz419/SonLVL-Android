@@ -312,13 +312,15 @@ jobs:
 
       - name: Install Android launcher icon
         run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           python3 - <<'PY'
           from pathlib import Path
-          import os, re
+          import os, re, base64, subprocess
+
           project = Path(os.environ["PROJECT"])
           project_dir = project.parent
           icon_data = Path("assets/appicon.png.base64").read_text(encoding="ascii").strip()
-          import base64
           icon_data += "=" * (-len(icon_data) % 4)
           raw = base64.b64decode(icon_data, validate=True)
           if raw[:8] != bytes([137,80,78,71,13,10,26,10]):
@@ -327,29 +329,42 @@ jobs:
           height = int.from_bytes(raw[20:24], "big")
           if (width, height) != (512, 512):
               raise SystemExit(f"Dimensões inesperadas do ícone: {width}x{height}")
-          icon_dir = project_dir / "Resources" / "AppIcon"
-          icon_dir.mkdir(parents=True, exist_ok=True)
-          (icon_dir / "appicon.png").write_bytes(raw)
+
+          # Evita o gerador de ícone adaptativo do MAUI (MAUIR0001).
+          # Cria recursos Android mipmap diretamente a partir do PNG original.
+          source_icon = project_dir / "Resources" / "AppIcon" / "appicon-source.png"
+          source_icon.parent.mkdir(parents=True, exist_ok=True)
+          source_icon.write_bytes(raw)
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          for density, size in sizes.items():
+              folder = project_dir / "Resources" / f"mipmap-{density}"
+              folder.mkdir(parents=True, exist_ok=True)
+              target = folder / "appicon.png"
+              subprocess.run(["convert", str(source_icon), "-background", "none",
+                              "-resize", f"{size}x{size}", "-gravity", "center",
+                              "-extent", f"{size}x{size}", str(target)], check=True)
+
           csproj = project.read_text(encoding="utf-8")
           csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
-          if 'Resources/AppIcon/appicon.png' not in csproj:
-              csproj = csproj.replace("</Project>", '''
+          csproj = re.sub(r'<MauiIcon\\b[^>]*>.*?</MauiIcon>', '', csproj, flags=re.S)
+          if "<MauiIcon Remove=" not in csproj:
+              csproj = csproj.replace("</Project>", """
             <ItemGroup>
-              <MauiIcon Remove="Resources/AppIcon/appicon.svg" />
-              <MauiIcon Include="Resources/AppIcon/appicon.png" />
+              <MauiIcon Remove="@(MauiIcon)" />
             </ItemGroup>
-          </Project>''')
+          </Project>""")
           project.write_text(csproj, encoding="utf-8")
+
           android = project_dir / "Platforms" / "Android"
           android.mkdir(parents=True, exist_ok=True)
           manifest = android / "AndroidManifest.xml"
           manifest.write_text("""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" />
+            <application android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon" />
           </manifest>
           """, encoding="utf-8")
-          print(f"Ícone original instalado: {width}x{height}, {len(raw)} bytes")
-          print("Manifesto Android vinculado explicitamente a @mipmap/appicon e @mipmap/appicon_round")
+          print(f"Ícone original instalado: {width}x{height}; mipmaps Android gerados: {sizes}")
+          print("MauiIcon removido da pipeline; ícone Android fornecido por recursos mipmap.")
           PY
 
       - name: Diagnose MainPage syntax
