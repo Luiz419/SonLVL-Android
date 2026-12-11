@@ -106,7 +106,7 @@ player_method = """    private void DrawPlayerSprite(ICanvas canvas, IReadOnlyLi
     }
 
 """
-draw_anchor = "    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<LevelMarker> markers,
+ring_method = """    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<LevelMarker> markers,
         float left, float top, float right, float bottom)
     {
         if (workspace.RingSprite is not { } sprite)
@@ -136,9 +136,11 @@ draw_anchor = "    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<Le
             }
         }
     }
-    private void DrawObjects(ICanvas canvas, float left, float top, float right, float bottom)"
-if draw_anchor in s and "private void DrawPlayerSprite(" not in s:
-    s = s.replace(draw_anchor, player_method + draw_anchor, 1)
+
+"""
+draw_anchor = "    private void DrawObjects(ICanvas canvas, float left, float top, float right, float bottom)"
+if draw_anchor in s and "private void DrawRingSprites(" not in s:
+    s = s.replace(draw_anchor, ring_method + draw_anchor, 1)
 p.write_text(s, encoding="utf-8")
 
 # Classic S1/S2 object placement records are six bytes (X, Y, ID, subtype).
