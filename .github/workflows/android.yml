@@ -312,29 +312,42 @@ jobs:
 
       - name: Install Android launcher icon
         run: |
-          PROJECT_DIR="$(dirname "$PROJECT")"
-          ICON_DIR="$PROJECT_DIR/Resources/AppIcon"
-          mkdir -p "$ICON_DIR"
-          rsvg-convert -w 512 -h 512 assets/appicon.svg -o "$ICON_DIR/appicon.png"
           python3 - <<'PY'
           from pathlib import Path
           import os, re
           project = Path(os.environ["PROJECT"])
-          icon = project.parent / "Resources" / "AppIcon" / "appicon.png"
-          raw = icon.read_bytes()
-          if not raw.startswith(bytes([137,80,78,71,13,10,26,10])) or b"IEND" not in raw[-16:]:
-              raise SystemExit("PNG convertido do ícone inválido")
+          project_dir = project.parent
+          icon_data = Path("assets/appicon.png.base64").read_text(encoding="ascii").strip()
+          import base64
+          raw = base64.b64decode(icon_data, validate=True)
+          if raw[:8] != bytes([137,80,78,71,13,10,26,10]):
+              raise SystemExit("Ícone original não é um PNG válido")
+          width = int.from_bytes(raw[16:20], "big")
+          height = int.from_bytes(raw[20:24], "big")
+          if (width, height) != (512, 512):
+              raise SystemExit(f"Dimensões inesperadas do ícone: {width}x{height}")
+          icon_dir = project_dir / "Resources" / "AppIcon"
+          icon_dir.mkdir(parents=True, exist_ok=True)
+          (icon_dir / "appicon.png").write_bytes(raw)
           csproj = project.read_text(encoding="utf-8")
-          csproj = re.sub(r'<MauiIcon\b[^>]*/>', '', csproj)
-          addition = '''
+          csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
+          if 'Resources/AppIcon/appicon.png' not in csproj:
+              csproj = csproj.replace("</Project>", '''
             <ItemGroup>
               <MauiIcon Include="Resources/AppIcon/appicon.png" />
             </ItemGroup>
-          '''
-          if "</Project>" not in csproj:
-              raise SystemExit("Fechamento Project não encontrado no csproj")
-          project.write_text(csproj.replace("</Project>", addition + "\n</Project>"), encoding="utf-8")
-          print(f"Ícone PNG convertido instalado: {icon} ({len(raw)} bytes)")
+          </Project>''')
+          project.write_text(csproj, encoding="utf-8")
+          android = project_dir / "Platforms" / "Android"
+          android.mkdir(parents=True, exist_ok=True)
+          manifest = android / "AndroidManifest.xml"
+          manifest.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" />
+          </manifest>
+          """, encoding="utf-8")
+          print(f"Ícone original instalado: {width}x{height}, {len(raw)} bytes")
+          print("Manifesto Android vinculado explicitamente a @mipmap/appicon e @mipmap/appicon_round")
           PY
 
       - name: Diagnose MainPage syntax
