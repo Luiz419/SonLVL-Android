@@ -71,6 +71,41 @@ new = """            bool selected = i == workspace.SelectedObjectIndex;
 if "TryGetObjectSprite(item.Id" not in s:
     if old not in s: raise SystemExit("DrawObjects anchor not found")
     s = s.replace(old, new, 1)
+start_marker = '            DrawMarkers(canvas, workspace.StartPositions, left, top, right, bottom, Color.FromArgb("#62B7FF"), true);'
+if start_marker in s and "DrawPlayerSprite(canvas" not in s:
+    s = s.replace(start_marker, start_marker + "\n            DrawPlayerSprite(canvas, workspace.StartPositions, left, top, right, bottom);", 1)
+player_method = """    private void DrawPlayerSprite(ICanvas canvas, IReadOnlyList<LevelMarker> starts,
+        float left, float top, float right, float bottom)
+    {
+        if (workspace.PlayerSprite is not { } sprite || starts.Count == 0) return;
+        Color[] colors = GetPaletteColors(sprite.Palette);
+        int width = sprite.Pixels.GetLength(0), height = sprite.Pixels.GetLength(1);
+        foreach (LevelMarker marker in starts)
+        {
+            float x = marker.X * ObjectScale + sprite.OriginX;
+            float y = marker.Y * ObjectScale + sprite.OriginY;
+            if (x + width < left || x > right || y + height < top || y > bottom) continue;
+            for (int py = 0; py < height; py++)
+            {
+                int px = 0;
+                while (px < width)
+                {
+                    int color = sprite.Pixels[px, py];
+                    if (color == 0) { px++; continue; }
+                    int run = px + 1;
+                    while (run < width && sprite.Pixels[run, py] == color) run++;
+                    canvas.FillColor = colors[color % colors.Length];
+                    canvas.FillRectangle(x + px, y + py, run - px + 0.02f, 1.02f);
+                    px = run;
+                }
+            }
+        }
+    }
+
+"""
+draw_anchor = "    private void DrawObjects(ICanvas canvas, float left, float top, float right, float bottom)"
+if draw_anchor in s and "private void DrawPlayerSprite(" not in s:
+    s = s.replace(draw_anchor, player_method + draw_anchor, 1)
 p.write_text(s, encoding="utf-8")
 
 # Classic S1/S2 object placement records are six bytes (X, Y, ID, subtype).
