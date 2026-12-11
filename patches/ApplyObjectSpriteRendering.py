@@ -139,7 +139,7 @@ load = """        if (_workspace.Objects.Count > 0)
             {
                 var spriteDiagnostics = new List<string>();
                 var sprites = await Task.Run(async () => await ObjectSpriteLoader.LoadAsync(
-                    project.ObjectDefinitions, _workspace.Objects, project.GameVersion,
+                    project.ConfigPath, _workspace.Objects, project.GameVersion,
                     loadedGraphics?.Palette ?? _workspace.ArtPalette, diagnostics: spriteDiagnostics));
                 _workspace.SetObjectSprites(sprites);
                 status.Add($"Sprites de objetos carregados: {sprites.Count} combinações ID/SubType.");
