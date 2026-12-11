@@ -348,8 +348,8 @@ jobs:
                   raise SystemExit(f"Ícone mipmap inválido em {density}: {check}")
 
           csproj = project.read_text(encoding="utf-8")
-          csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
-          csproj = re.sub(r'<MauiIcon\\b[^>]*>.*?</MauiIcon>', '', csproj, flags=re.S)
+          csproj = re.sub(r'<MauiIcon\b[^>]*/>', '', csproj)
+          csproj = re.sub(r'<MauiIcon\b[^>]*>.*?</MauiIcon>', '', csproj, flags=re.S)
           if "<MauiIcon Remove=" not in csproj:
               csproj = csproj.replace("</Project>", """
             <ItemGroup>
