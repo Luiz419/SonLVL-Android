@@ -44,6 +44,27 @@ public static partial class GenesisClassicSpriteMappingCodec
         return new GenesisSpriteFrame(pieces);
     }
 
+    public static GenesisSpriteFrame ReadSonic1AsmFrame(string source, int frameIndex, string? preferredLabel = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (frameIndex < 0) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if (!string.IsNullOrWhiteSpace(preferredLabel)) return ReadSonic1Asm(source, preferredLabel);
+        var candidates = new List<string>();
+        foreach (Match label in LabelRegex().Matches(source))
+        {
+            string name = label.Groups[1].Value;
+            try
+            {
+                var frame = ReadSonic1Asm(source, name);
+                if (frame.Pieces.Count > 0) candidates.Add(name);
+            }
+            catch (InvalidDataException) { }
+        }
+        if (frameIndex >= candidates.Count)
+            throw new InvalidDataException($"O arquivo ASM Sonic 1 não possui o frame {frameIndex}; encontrados {candidates.Count} blocos de mapeamento.");
+        return ReadSonic1Asm(source, candidates[frameIndex]);
+    }
+
     public static GenesisSpriteFrame ReadSonic2Asm(string source, string label)
     {
         ArgumentNullException.ThrowIfNull(source);
