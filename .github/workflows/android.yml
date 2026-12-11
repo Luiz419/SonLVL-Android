@@ -243,6 +243,10 @@ jobs:
         run: |
           python3 patches/ApplyZoomControls.py
 
+      - name: Apply sprite mapping foundation
+        run: |
+          python3 patches/ApplySpriteMappingFoundation.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
