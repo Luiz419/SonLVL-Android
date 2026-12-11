@@ -209,8 +209,10 @@ if old not in s and "SetRegionCache(new LevelSceneRegionCache" not in s: raise S
 s=s.replace(old,'                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);',1)
 s=s.replace('''                _workspace.SetChunkBlockData(sceneData.Blocks, sceneData.Chunks);
                 RefreshLayoutPalette();
-                _workspace.SetScenes(sceneData.Foreground, sceneData.Background);
-                status.Add($"Fase montada: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks, frente e fundo com gráficos reais.");''','''                _workspace.SetChunkBlockData(sceneData.Blocks, sceneData.Chunks);
+                _workspace.SetRegionCache(new LevelSceneRegionCache(
+                    sceneLayout, loadedGraphics.Pixels, sceneData.Blocks, sceneData.Chunks,
+                    () => MainThread.BeginInvokeOnMainThread(() => _canvas.Invalidate()), 48));
+                status.Add($"Renderização por regiões: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks; cache LRU de 48 regiões.");''','''                _workspace.SetChunkBlockData(sceneData.Blocks, sceneData.Chunks);
                 RefreshLayoutPalette();
                 _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,
                     ()=>MainThread.BeginInvokeOnMainThread(()=>_canvas.Invalidate()),48));
