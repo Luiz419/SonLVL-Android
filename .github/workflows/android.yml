@@ -235,6 +235,10 @@ jobs:
         run: |
           python3 patches/ApplyPerformance.py
 
+      - name: Apply editor layout
+        run: |
+          python3 patches/ApplyEditorLayout.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
