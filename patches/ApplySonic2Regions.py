@@ -207,16 +207,18 @@ old='''                    byte[,] composed = LevelSceneComposer.ComposeForegrou
                     return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks, Foreground: composed, Background: background);'''
 if old not in s and "SetRegionCache(new LevelSceneRegionCache" not in s: raise SystemExit("Composição integral não encontrada")
 s=s.replace(old,'                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);',1)
-s=s.replace('''                _workspace.SetChunkBlockData(sceneData.Blocks, sceneData.Chunks);
-                RefreshLayoutPalette();
-                _workspace.SetRegionCache(new LevelSceneRegionCache(
-                    sceneLayout, loadedGraphics.Pixels, sceneData.Blocks, sceneData.Chunks,
-                    () => MainThread.BeginInvokeOnMainThread(() => _canvas.Invalidate()), 48));
-                status.Add($"Renderização por regiões: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks; cache LRU de 48 regiões.");''','''                _workspace.SetChunkBlockData(sceneData.Blocks, sceneData.Chunks);
-                RefreshLayoutPalette();
-                _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,
-                    ()=>MainThread.BeginInvokeOnMainThread(()=>_canvas.Invalidate()),48));
-                status.Add($"Renderização por regiões: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks; cache LRU de 48 regiões.");''',1)
+# Preserve save-target configuration and replace only the original scene assignment.
+old_scene_assignment = "_workspace.SetScenes(sceneData.Foreground, sceneData.Background);"
+new_scene_assignment = """_workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,
+                    ()=>MainThread.BeginInvokeOnMainThread(()=>_canvas.Invalidate()),48));"""
+if old_scene_assignment not in s:
+    raise SystemExit("Atribuição original de cenas não encontrada na MainPage.cs")
+s=s.replace(old_scene_assignment,new_scene_assignment,1)
+s=s.replace(
+    'status.Add($"Fase montada: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks, frente e fundo com gráficos reais.");',
+    'status.Add($"Renderização por regiões: {sceneData.BlockCount} blocos, {sceneData.ChunkCount} chunks; cache LRU de 48 regiões.");',
+    1
+)
 s=s.replace('ObjectLayoutCodec.WriteSonic3K(_workspace.Objects, terminator: true, byteOrder: _workspace.ObjectLayoutByteOrder)',
 '''(_workspace.ObjectLayoutFormat=="S2" ? ObjectLayoutCodec.WriteSonic2(_workspace.Objects,true,_workspace.ObjectLayoutByteOrder) :
                  ObjectLayoutCodec.WriteSonic3K(_workspace.Objects,true,_workspace.ObjectLayoutByteOrder))''',1)
