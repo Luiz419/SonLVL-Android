@@ -258,27 +258,32 @@ internal static class ObjectSpriteLoader
         Match label = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
         if (!label.Success) return null;
         int start = label.Index + label.Length;
-        Match next = Regex.Match(asm[start..], @"(?im)^\s*(?:;\s*Object\s+[0-9A-F]+|Obj[0-9A-F]{2}:)");
-        string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 16000));
+        Match next = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
+        string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 24000));
         Match art = Regex.Match(body, @"ArtTile_ArtNem_([A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
         if (!art.Success) return null;
+        string symbol = "ArtNem_" + art.Groups[1].Value;
+        // Resolve the actual BINCLUDE path from the symbol definition. Asset names
+        // often add suffixes such as "enemy" and are not reliably fuzzy-matchable.
+        Match include = Regex.Match(asm, @"(?im)^" + Regex.Escape(symbol) + @":\s*(?:BINCLUDE|incbin)\s+""([^""]+)""");
+        if (include.Success)
+        {
+            string exactPath = Path.GetFullPath(Path.Combine(root, include.Groups[1].Value.Replace("/", Path.DirectorySeparatorChar.ToString())));
+            if (File.Exists(exactPath)) return exactPath;
+        }
         string token = NormalizeName(art.Groups[1].Value);
         var folders = new[] { Path.Combine(root, "art", "nemesis"), Path.Combine(root, "art", "uncompressed") };
         foreach (string folder in folders)
         {
             if (!Directory.Exists(folder)) continue;
-            string? exact = Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault(p => NormalizeName(Path.GetFileNameWithoutExtension(p)) == token);
-            if (exact is not null) return exact;
+            var files = Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).ToArray();
+            string? match = files.FirstOrDefault(p => NormalizeName(Path.GetFileNameWithoutExtension(p)) == token)
+                ?? files.FirstOrDefault(p => NormalizeName(Path.GetFileNameWithoutExtension(p)).StartsWith(token, StringComparison.Ordinal)
+                    || token.StartsWith(NormalizeName(Path.GetFileNameWithoutExtension(p)), StringComparison.Ordinal));
+            if (match is not null) return match;
         }
-        return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(p => !p.Contains("SonLVL INI Files", StringComparison.OrdinalIgnoreCase))
-            .Where(p => p.Contains(Path.DirectorySeparatorChar + "art" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => Similarity(token, NormalizeName(Path.GetFileNameWithoutExtension(p))))
-            .Select(p => (Path: p, Score: Similarity(token, NormalizeName(Path.GetFileNameWithoutExtension(p)))))
-            .FirstOrDefault(x => x.Score >= 0.72).Path;
+        return null;
     }
-
     private static string? FindS3KObjectName(string root, byte id)
     {
         string idText = id.ToString(CultureInfo.InvariantCulture);
