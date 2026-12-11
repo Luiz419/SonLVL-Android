@@ -34,24 +34,31 @@ internal static class ObjectSpriteLoader
             return result;
         }
 
-        foreach (var key in placed.Select(o => (o.Id, o.SubType)).Distinct())
+        foreach (var group in placed.GroupBy(o => o.Id))
         {
             token.ThrowIfCancellationRequested();
             try
             {
-                AssetPair? pair = FindPair(root, game, key.Id, key.SubType);
+                AssetPair? pair = FindPair(root, game, group.Key, group.First().SubType);
                 if (pair is null)
                 {
-                    diagnostics?.Add($"ID {key.Id:X2}: mapping/arte não localizado na decompilação.");
+                    diagnostics?.Add($"ID {group.Key:X2}: mapping/arte não localizado na decompilação.");
                     continue;
                 }
-                var sprite = await DecodePairAsync(pair, game, key.SubType, palette, token);
-                if (sprite is null) diagnostics?.Add($"ID {key.Id:X2}: mapping ou arte incompatível ({Path.GetFileName(pair.Mapping)}).");
-                else result[key] = sprite;
+                // The placement subtype is object configuration, not an animation frame.
+                // Decode once per object ID and share the immutable pixels across subtypes.
+                var sprite = await DecodePairAsync(pair, game, 0, palette, token);
+                if (sprite is null)
+                {
+                    diagnostics?.Add($"ID {group.Key:X2}: mapping ou arte incompatível ({Path.GetFileName(pair.Mapping)}).");
+                    continue;
+                }
+                foreach (byte subtype in group.Select(o => o.SubType).Distinct())
+                    result[(group.Key, subtype)] = sprite;
             }
             catch (Exception ex)
             {
-                diagnostics?.Add($"ID {key.Id:X2}: {ex.GetType().Name}: {ex.Message}");
+                diagnostics?.Add($"ID {group.Key:X2}: {ex.GetType().Name}: {ex.Message}");
             }
         }
         return result;
