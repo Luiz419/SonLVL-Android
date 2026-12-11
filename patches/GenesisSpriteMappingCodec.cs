@@ -77,13 +77,15 @@ public static partial class GenesisSpriteMappingCodec
 
     private static string ResolveFrameLabel(string source, int frameIndex)
     {
-        foreach (Match labelMatch in LabelRegex().Matches(source))
+        MatchCollection labels = LabelRegex().Matches(source);
+        for (int i = 0; i < labels.Count; i++)
         {
-            string tail = labelMatch.Groups[2].Value + source[(labelMatch.Index + labelMatch.Length)..];
-            var first = WordDirectiveRegex().Match(tail);
-            if (!first.Success) continue;
-            var targets = Regex.Matches(first.Groups[1].Value, @"([A-Za-z_.$][\w.$]*)\s*-")
-                .Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
+            Match labelMatch = labels[i];
+            int sectionEnd = i + 1 < labels.Count ? labels[i + 1].Index : source.Length;
+            string section = labelMatch.Groups[2].Value + source[(labelMatch.Index + labelMatch.Length)..sectionEnd];
+            var targets = WordDirectiveRegex().Matches(section).Cast<Match>()
+                .SelectMany(directive => Regex.Matches(directive.Groups[1].Value, @"([A-Za-z_.$][\w.$]*)\s*-")
+                    .Cast<Match>().Select(m => m.Groups[1].Value)).ToArray();
             if (targets.Length == 0) continue;
             if (frameIndex >= targets.Length)
                 throw new InvalidDataException($"A tabela '{labelMatch.Groups[1].Value}' possui apenas {targets.Length} frames.");
