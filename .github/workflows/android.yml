@@ -208,6 +208,14 @@ jobs:
                       print(f"Corrigida concatenação da linha {i+1}")
                   break
 
+          # Corrige a dica expandida de zoom inserida pelo layout do editor.
+          for i, line in enumerate(lines):
+              if '"• Pinça ou os botões − / +:' in line:
+                  if not line.rstrip().endswith("+"):
+                      lines[i] = line + " +"
+                      print(f"Corrigida concatenação da dica de zoom na linha {i+1}")
+                  break
+
           # O método DisplayAlert foi gravado com os caracteres literais \\n
           # no final da linha; separa o fechamento do método em linhas reais.
           for i, line in enumerate(lines):
@@ -418,6 +426,22 @@ jobs:
               print(f"===== MainPage.cs {center-5}..{center+5} =====")
               for n in range(max(1, center-5), min(len(lines), center+5)+1):
                   print(f"{n}: {lines[n-1]!r}")
+          PY
+
+      - name: Add explicit MAUI Controls package reference
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          project = Path(os.environ["PROJECT"])
+          text = project.read_text(encoding="utf-8")
+          if "Microsoft.Maui.Controls" not in text:
+              item = '  <ItemGroup>\\n    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />\\n  </ItemGroup>\\n'
+              text = text.replace("</Project>", item + "</Project>")
+              project.write_text(text, encoding="utf-8")
+              print("Microsoft.Maui.Controls 10.0.110 adicionado.")
+          else:
+              print("Microsoft.Maui.Controls já está referenciado.")
           PY
 
       - name: Build APK
