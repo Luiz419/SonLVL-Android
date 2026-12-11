@@ -247,6 +247,10 @@ jobs:
         run: |
           python3 patches/ApplySpriteMappingFoundation.py
 
+      - name: Apply Sonic 1 and Sonic 2 sprite mapping readers
+        run: |
+          python3 patches/ApplyClassicSpriteMappings.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
