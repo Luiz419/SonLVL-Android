@@ -1,98 +1,167 @@
 using System.Globalization;
-using System.Xml.Linq;
+using System.Text.RegularExpressions;
 using SonLVL.Core.Formats;
-using SonLVL.Core.Projects;
 
 namespace SonLVL.Mobile.Editor;
 
 internal sealed record ObjectSprite(byte[,] Pixels, uint[] Palette, int OriginX, int OriginY);
 
-/// <summary>Loads XML ImageFromMappings sprites for placed Genesis objects.</summary>
+/// <summary>
+/// Loads sprite mappings and art directly from the game's disassembly tree.
+/// No SonLVL XML object definitions are consulted.
+/// </summary>
 internal static class ObjectSpriteLoader
 {
+    private sealed record AssetPair(string Mapping, string Art, int Frame = 0, string? Label = null);
+    private static readonly Dictionary<(string Game, byte Id), string[]> KnownArt = new()
+    {
+        [("S1", 0x25)] = new[] { "rings.bin", "ring.nem" },
+        [("S1", 0x22)] = new[] { "buzzbomb.bin", "buzz bomber.nem" },
+        [("S2", 0x22)] = new[] { "ring.nem", "ring.bin" }
+    };
+
     public static async Task<IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite>> LoadAsync(
-        IEnumerable<SonLvlObjectDefinition> definitions, IReadOnlyList<LevelObject> placed,
-        string gameVersion, uint[] palette, CancellationToken token = default,
-        ICollection<string>? diagnostics = null)
+        string configPath, IReadOnlyList<LevelObject> placed, string gameVersion, uint[] palette,
+        CancellationToken token = default, ICollection<string>? diagnostics = null)
     {
         var result = new Dictionary<(byte, byte), ObjectSprite>();
+        string game = NormalizeGame(gameVersion);
+        string? root = FindDecompRoot(configPath, game);
+        if (root is null)
+        {
+            diagnostics?.Add("Pasta da decompilação não encontrada. Extraia o jogo e selecione o SonLVL.ini dentro dela.");
+            return result;
+        }
+
         foreach (var key in placed.Select(o => (o.Id, o.SubType)).Distinct())
         {
             token.ThrowIfCancellationRequested();
-            var def = definitions.FirstOrDefault(d => byte.TryParse(d.Id, NumberStyles.HexNumber,
-                CultureInfo.InvariantCulture, out var id) && id == key.Id && d.XmlExists && d.XmlPath is not null);
-            if (def?.XmlPath is null)
-            {
-                diagnostics?.Add($"ID {key.Id:X2} SubType {key.SubType:X2}: definição XML não encontrada.");
-                continue;
-            }
             try
             {
-                var sprite = await LoadOneAsync(def.XmlPath, key.SubType, gameVersion, palette, token);
-                if (sprite is not null) result[key] = sprite;
-                else diagnostics?.Add($"{def.Name} (ID {key.Id:X2}): definição sem arte/mapeamento ASM compatível.");
+                AssetPair? pair = FindPair(root, game, key.Id, key.SubType);
+                if (pair is null)
+                {
+                    diagnostics?.Add($"ID {key.Id:X2}: mapping/arte não localizado na decompilação.");
+                    continue;
+                }
+                var sprite = await DecodePairAsync(pair, game, key.SubType, palette, token);
+                if (sprite is null) diagnostics?.Add($"ID {key.Id:X2}: mapping ou arte incompatível ({Path.GetFileName(pair.Mapping)}).");
+                else result[key] = sprite;
             }
             catch (Exception ex)
             {
-                diagnostics?.Add($"{def.Name} (ID {key.Id:X2}): {ex.GetType().Name}: {ex.Message}");
+                diagnostics?.Add($"ID {key.Id:X2}: {ex.GetType().Name}: {ex.Message}");
             }
         }
         return result;
     }
 
-    private static async Task<ObjectSprite?> LoadOneAsync(string xmlPath, byte subtype, string gameVersion,
+    private static string NormalizeGame(string version)
+    {
+        string v = version.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+        if (v.Contains("S3K") || v.Contains("SKC") || v.Contains("SONIC3")) return "S3K";
+        if (v.Contains("S2") || v.Contains("SONIC2")) return "S2";
+        return "S1";
+    }
+
+    private static string? FindDecompRoot(string configPath, string game)
+    {
+        DirectoryInfo? dir = new(Path.GetDirectoryName(Path.GetFullPath(configPath))!);
+        for (int depth = 0; depth < 8 && dir is not null; depth++, dir = dir.Parent)
+        {
+            bool found = game switch
+            {
+                "S1" => Directory.Exists(Path.Combine(dir.FullName, "_maps")) && Directory.Exists(Path.Combine(dir.FullName, "artnem")),
+                "S2" => Directory.Exists(Path.Combine(dir.FullName, "mappings", "sprite")) && Directory.Exists(Path.Combine(dir.FullName, "art", "nemesis")),
+                _ => Directory.Exists(Path.Combine(dir.FullName, "General", "Sprites")) &&
+                     Directory.Exists(Path.Combine(dir.FullName, "Levels"))
+            };
+            if (found) return dir.FullName;
+        }
+        return null;
+    }
+
+    private static AssetPair? FindPair(string root, string game, byte id, byte subtype)
+    {
+        string hex = id.ToString("X2", CultureInfo.InvariantCulture);
+        string mapPath = game switch
+        {
+            "S1" => Path.Combine(root, "_maps", "obj" + hex.ToLowerInvariant() + ".asm"),
+            "S2" => Path.Combine(root, "mappings", "sprite", "obj" + hex + ".asm"),
+            _ => ""
+        };
+        if (mapPath.Length == 0 || !File.Exists(mapPath)) return null;
+
+        string mapText = File.ReadAllText(mapPath);
+        string? artPath = null;
+        if (KnownArt.TryGetValue((game, id), out string[]? known))
+        {
+            foreach (string candidate in known)
+            {
+                artPath = Directory.EnumerateFiles(root, candidate, SearchOption.AllDirectories)
+                    .FirstOrDefault(p => !p.Contains("SonLVL INI Files", StringComparison.OrdinalIgnoreCase));
+                if (artPath is not null) break;
+            }
+        }
+
+        if (artPath is null && game == "S1")
+        {
+            Match title = Regex.Match(mapText, @"(?im)^\s*;\s*Sprite mappings\s*-\s*(.+?)\s*$");
+            if (title.Success)
+            {
+                string name = NormalizeName(title.Groups[1].Value);
+                var candidates = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                    .Where(p => p.Contains(Path.DirectorySeparatorChar + "artnem" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                             || p.Contains(Path.DirectorySeparatorChar + "artunc" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                             || p.Contains(Path.DirectorySeparatorChar + "artkos" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                artPath = candidates.OrderByDescending(p => Similarity(name, NormalizeName(Path.GetFileNameWithoutExtension(p))))
+                    .Select(p => (Path: p, Score: Similarity(name, NormalizeName(Path.GetFileNameWithoutExtension(p)))))
+                    .FirstOrDefault(x => x.Score >= 0.45).Path;
+            }
+        }
+        if (artPath is null) return null;
+        return new AssetPair(mapPath, artPath, subtype, game == "S2" ? "Map_obj" + hex : null);
+    }
+
+    private static string NormalizeName(string value) =>
+        Regex.Replace(value.ToLowerInvariant(), "[^a-z0-9]", "");
+
+    private static double Similarity(string a, string b)
+    {
+        if (a.Length == 0 || b.Length == 0) return 0;
+        if (a == b || a.Contains(b) || b.Contains(a)) return 1;
+        int common = a.Intersect(b).Count();
+        return (double)common / Math.Max(a.Length, b.Length);
+    }
+
+    private static async Task<ObjectSprite?> DecodePairAsync(AssetPair pair, string game, byte subtype,
         uint[] palette, CancellationToken token)
     {
-        XDocument doc = XDocument.Load(xmlPath);
-        XElement? root = doc.Root;
-        if (root is null) return null;
-        string? imageId = (string?)root.Attribute("Image");
-        XElement? subtypeNode = root.Descendants().FirstOrDefault(x => x.Name.LocalName == "Subtype" &&
-            byte.TryParse((string?)x.Attribute("id"), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id) && id == subtype);
-        if (subtypeNode is not null) imageId = (string?)subtypeNode.Attribute("image") ?? imageId;
-        imageId ??= root.Descendants().FirstOrDefault(x => x.Name.LocalName == "ImageRef")?.Attribute("image")?.Value;
-        XElement? image = root.Descendants().FirstOrDefault(x => x.Name.LocalName == "ImageFromMappings" &&
-            string.Equals((string?)x.Attribute("id"), imageId, StringComparison.OrdinalIgnoreCase))
-            ?? root.Descendants().FirstOrDefault(x => x.Name.LocalName == "ImageFromMappings");
-        if (image is null) return null;
-        XElement? artNode = image.Elements().FirstOrDefault(x => x.Name.LocalName == "ArtFile");
-        XElement? mapNode = image.Elements().FirstOrDefault(x => x.Name.LocalName == "MapFile");
-        if (artNode is null || mapNode is null) return null;
-        string dir = Path.GetDirectoryName(xmlPath)!;
-        string artPath = Path.GetFullPath(Path.Combine(dir, (string?)artNode.Attribute("filename") ?? ""));
-        string mapPath = Path.GetFullPath(Path.Combine(dir, (string?)mapNode.Attribute("filename") ?? ""));
-        if (!File.Exists(artPath) || !File.Exists(mapPath)) return null;
-        byte[] raw = await File.ReadAllBytesAsync(artPath, token);
-        string compression = Path.GetExtension(artPath).ToUpperInvariant() switch
+        byte[] raw = await File.ReadAllBytesAsync(pair.Art, token);
+        string ext = Path.GetExtension(pair.Art).ToUpperInvariant();
+        string compression = ext switch
         {
             ".NEM" => "Nemesis", ".KOS" => "Kosinski", ".KOSM" => "KosinskiM",
             ".ENI" => "Enigma", ".CMP" => "Comper", ".SZD" => "SZDD", _ => "Uncompressed"
         };
         byte[] art = compression == "Uncompressed" ? raw :
-            LevelGraphicsLoader.DecodeResource(raw, compression, gameVersion, artPath);
+            LevelGraphicsLoader.DecodeResource(raw, compression, game, pair.Art);
         Array.Resize(ref art, art.Length / 32 * 32);
         if (art.Length == 0) return null;
         byte[,] tiles = GenesisArtCodec.Decode4BppTiles(art);
-        int frame = ParseInt((string?)mapNode.Attribute("frame"), 0);
-        string? label = (string?)mapNode.Attribute("label");
-        string type = ((string?)mapNode.Attribute("type") ?? "ASM").ToUpperInvariant();
-        if (type != "ASM") return null;
-        string source = await File.ReadAllTextAsync(mapPath, token);
-        GenesisSpriteFrame mapping;
-        if (gameVersion.Equals("S1", StringComparison.OrdinalIgnoreCase))
-            mapping = GenesisClassicSpriteMappingCodec.ReadSonic1AsmFrame(source, frame, label);
-        else if (gameVersion.Equals("S2", StringComparison.OrdinalIgnoreCase) ||
-                 gameVersion.Equals("S2NA", StringComparison.OrdinalIgnoreCase))
-            mapping = GenesisClassicSpriteMappingCodec.ReadSonic2Asm(source,
-                label ?? throw new InvalidDataException("MapFile Sonic 2 sem label."));
-        else
-            mapping = GenesisSpriteMappingCodec.ReadSonic3KAsm(source, frame, label);
+        string asm = await File.ReadAllTextAsync(pair.Mapping, token);
+        GenesisSpriteFrame mapping = game switch
+        {
+            "S1" => GenesisClassicSpriteMappingCodec.ReadSonic1AsmFrame(asm, pair.Frame, null),
+            "S2" => GenesisClassicSpriteMappingCodec.ReadSonic2Asm(asm, pair.Label!),
+            _ => throw new NotSupportedException("O índice de objetos do Sonic 3K ainda precisa ser resolvido pela tabela de ponteiros da decompilação.")
+        };
         if (mapping.Pieces.Count == 0) return null;
+
         int minX = mapping.Pieces.Min(p => (int)p.X), minY = mapping.Pieces.Min(p => (int)p.Y);
         int maxX = mapping.Pieces.Max(p => p.X + p.WidthTiles * 8), maxY = mapping.Pieces.Max(p => p.Y + p.HeightTiles * 8);
         int width = Math.Clamp(maxX - minX, 1, 512), height = Math.Clamp(maxY - minY, 1, 512);
         var pixels = new byte[width, height];
-        int startPal = ParseInt((string?)mapNode.Attribute("startpal"), 0);
         foreach (var piece in mapping.Pieces)
         for (int py = 0; py < piece.HeightTiles * 8; py++)
         for (int px = 0; px < piece.WidthTiles * 8; px++)
@@ -105,11 +174,8 @@ internal static class ObjectSpriteLoader
             byte color = tiles[tx, ty];
             if (color == 0) continue;
             pixels[piece.X + px - minX, piece.Y + py - minY] =
-                (byte)((((piece.Palette + startPal) & 3) * 16) + color);
+                (byte)(((piece.Palette & 3) * 16) + color);
         }
         return new ObjectSprite(pixels, palette, minX, minY);
     }
-
-    private static int ParseInt(string? value, int fallback) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : fallback;
 }
