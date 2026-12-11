@@ -84,7 +84,7 @@ new_method = '''    private readonly ChunkBitmapCache _bitmaps = new();
                 else
                 {
                     if (!cache.TryGetChunk(id, out byte[,]? chunk) || chunk is null) continue;
-                    IImage? image = _bitmaps.GetImage(chunk, palette, transparentZero);
+                    Microsoft.Maui.Graphics.IImage? image = _bitmaps.GetImage(chunk, palette, transparentZero);
                     if (image is null) continue;
                     canvas.DrawImage(image, x * LayoutCell, y * LayoutCell, LayoutCell + overlap, LayoutCell + overlap);
                 }
