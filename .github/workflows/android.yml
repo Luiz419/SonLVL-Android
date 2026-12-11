@@ -444,6 +444,37 @@ jobs:
               print("Microsoft.Maui.Controls já está referenciado.")
           PY
 
+      - name: Resolve MAUI IImage ambiguity
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path("source")
+          targets = [
+              root / "SonLVL.Mobile/Editor/EditorWorkspace.cs",
+              root / "SonLVL.Mobile/Editor/SpriteInspectorPage.cs",
+          ]
+          # The ZIP may contain a wrapper directory; locate each file by its suffix.
+          for suffix in ("SonLVL.Mobile/Editor/EditorWorkspace.cs", "SonLVL.Mobile/Editor/SpriteInspectorPage.cs"):
+              matches = list(root.rglob(Path(suffix).name))
+              matches = [p for p in matches if p.as_posix().endswith(suffix)]
+              if len(matches) != 1:
+                  raise SystemExit(f"Esperava um arquivo {suffix}; encontrei {len(matches)}")
+              path = matches[0]
+              text = path.read_text(encoding="utf-8")
+              alias = "using IImage = Microsoft.Maui.Graphics.IImage;"
+              if alias not in text:
+                  match = re.search(r"(?m)^namespace\\s", text)
+                  if not match:
+                      raise SystemExit(f"Namespace não encontrado em {path}")
+                  text = text[:match.start()] + alias + "\\n\\n" + text[match.start():]
+                  path.write_text(text, encoding="utf-8")
+                  print(f"Alias explícito aplicado: {path}")
+              else:
+                  print(f"Alias já presente: {path}")
+          PY
+
       - name: Build APK
         run: |
           dotnet build "$PROJECT" \
