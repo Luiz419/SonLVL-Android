@@ -12,3 +12,7 @@ The patch is applied after ApplyEditorLayout.py by the Android workflow. It is i
 
 ## Validation status
 The patch was applied to a local extraction of the v0.7.1 source archive and its expected controls/methods were confirmed in MainPage.cs. The Android CI build is the authoritative compile/test check; do not call the feature release-ready until that run succeeds.
+
+
+## ApplySpriteMappingFoundation.py
+Installs `GenesisSpriteMappingCodec.cs` into the extracted Core project and adds a regression fixture based on the uploaded Sonic 3K Elephant Block mapping. It supports explicit S3K six-byte mapping records and frame-table label indirection. It does not yet load XML object definitions or render the decoded pieces in the mobile canvas; Sonic 1/2 macro mappings are not yet supported. The Android workflow runs this patch after the zoom controls and before Core regression tests.
