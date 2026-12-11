@@ -195,6 +195,9 @@ public sealed partial class MainPage
 }
 """, encoding="utf-8")
 
+# Mark the existing page partial so the new options file can extend it.
+s = s.replace("public sealed class MainPage : ContentPage", "public sealed partial class MainPage : ContentPage", 1)
+
 # Add options entry to the horizontally scrollable editor toolbar.
 if 'MakeButton("Opções", ShowEditorOptions)' not in s:
     anchor = '        modes.Add(MakeButton("Novo bloco/chunk", AddChunkBlock));'
