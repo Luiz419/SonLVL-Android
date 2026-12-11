@@ -115,7 +115,7 @@ csproj, display_count = re.subn(
     r"<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>",
     "<ApplicationDisplayVersion>0.8.0</ApplicationDisplayVersion>", csproj, count=1)
 csproj, code_count = re.subn(
-    r"<ApplicationVersion>\\d+</ApplicationVersion>",
+    r"<ApplicationVersion>\d+</ApplicationVersion>",
     "<ApplicationVersion>16</ApplicationVersion>", csproj, count=1)
 if display_count != 1 or code_count != 1:
     raise SystemExit("Não foi possível atualizar a versão do APK para 0.8.0")
