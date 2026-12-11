@@ -177,19 +177,7 @@ if "bool s1Objects = objectFormat" not in s:
 s = s.replace("(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
               "(s1Objects || s2Objects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))", 1)
 s = s.replace('s2Objects ? "S2" : "S3K"', 's1Objects ? "S1" : s2Objects ? "S2" : "S3K"', 1)
-anchor = "        if (_workspace.StartPositions.Count > 0)
-        {
-            try
-            {
-                var playerSprite = await Task.Run(async () => await ObjectSpriteLoader.LoadPlayerAsync(
-                    project.ConfigPath, project.GameVersion, loadedGraphics?.Palette ?? _workspace.ArtPalette));
-                _workspace.SetPlayerSprite(playerSprite);
-                if (playerSprite is not null) status.Add("Sprite do Sonic carregado diretamente da decompilação.");
-            }
-            catch (Exception ex) { status.Add("Sprite do Sonic não carregado: " + ex.Message); }
-        }
-
-        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
+anchor = "        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
 load = """        if (_workspace.Objects.Count > 0)
         {
             try
@@ -206,6 +194,17 @@ load = """        if (_workspace.Objects.Count > 0)
                     status.Add($"Mais {spriteDiagnostics.Count - 8} diagnósticos de sprites não exibidos.");
             }
             catch (Exception ex) { status.Add("Falha ao carregar sprites dos objetos: " + ex.Message); }
+        }
+        if (_workspace.StartPositions.Count > 0)
+        {
+            try
+            {
+                var playerSprite = await Task.Run(async () => await ObjectSpriteLoader.LoadPlayerAsync(
+                    project.ConfigPath, project.GameVersion, loadedGraphics?.Palette ?? _workspace.ArtPalette));
+                _workspace.SetPlayerSprite(playerSprite);
+                if (playerSprite is not null) status.Add("Sprite do Sonic carregado diretamente da decompilação.");
+            }
+            catch (Exception ex) { status.Add("Sprite do Sonic não carregado: " + ex.Message); }
         }
 
 """
