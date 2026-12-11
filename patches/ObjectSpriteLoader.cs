@@ -18,7 +18,7 @@ internal static class ObjectSpriteLoader
         [("S1", 0x25)] = new[] { "rings.bin", "ring.nem" },
         [("S1", 0x22)] = new[] { "buzzbomb.bin", "buzz bomber.nem" },
         [("S2", 0x25)] = new[] { "Ring.nem", "Ring.bin" },
-        [("S2", 0x4B)] = new[] { "Buzzer.nem", "Buzzer.bin" }
+        [("S2", 0x4B)] = new[] { "Buzzer enemy.nem", "Buzzer.bin" }
     };
 
     public static async Task<IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite>> LoadAsync(
