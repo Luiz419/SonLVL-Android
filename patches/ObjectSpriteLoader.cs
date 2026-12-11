@@ -64,6 +64,18 @@ internal static class ObjectSpriteLoader
         return result;
     }
 
+    public static async Task<ObjectSprite?> LoadRingAsync(
+        string configPath, string gameVersion, uint[] palette, CancellationToken token = default)
+    {
+        string game = NormalizeGame(gameVersion);
+        string? root = FindDecompRoot(configPath, game);
+        if (root is null) return null;
+        byte ringId = game == "S3K" ? (byte)0 : (byte)0x25;
+        AssetPair? pair = FindPair(root, game, ringId, 0);
+        if (pair is null) return null;
+        return await DecodePairAsync(pair, game, 0, palette, token);
+    }
+
     public static async Task<ObjectSprite?> LoadPlayerAsync(
         string configPath, string gameVersion, uint[] palette, CancellationToken token = default)
     {
