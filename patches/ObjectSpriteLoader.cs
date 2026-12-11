@@ -64,6 +64,43 @@ internal static class ObjectSpriteLoader
         return result;
     }
 
+    public static async Task<ObjectSprite?> LoadPlayerAsync(
+        string configPath, string gameVersion, uint[] palette, CancellationToken token = default)
+    {
+        string game = NormalizeGame(gameVersion);
+        string? root = FindDecompRoot(configPath, game);
+        if (root is null) return null;
+        string mapping, art;
+        string? label = null;
+        switch (game)
+        {
+            case "S1":
+                mapping = Path.Combine(root, "_maps", "Sonic.asm");
+                art = Path.Combine(root, "artunc", "sonic.bin");
+                break;
+            case "S2":
+                mapping = Path.Combine(root, "mappings", "sprite", "Sonic.asm");
+                art = Directory.Exists(Path.Combine(root, "art", "uncompressed"))
+                    ? Directory.EnumerateFiles(Path.Combine(root, "art", "uncompressed"), "*", SearchOption.TopDirectoryOnly)
+                        .FirstOrDefault(p => NormalizeName(Path.GetFileNameWithoutExtension(p)) == "sonicsart") ?? ""
+                    : "";
+                if (File.Exists(mapping))
+                {
+                    Match frame = Regex.Match(File.ReadAllText(mapping),
+                        @"(?im)^\s*(Map_Sonic_[A-Za-z0-9_]+):\s*spriteHeader");
+                    if (frame.Success) label = frame.Groups[1].Value;
+                }
+                break;
+            default:
+                mapping = Path.Combine(root, "General", "Sprites", "Sonic", "Map - Sonic.asm");
+                art = Path.Combine(root, "General", "Sprites", "Sonic", "Art", "Sonic.unc");
+                break;
+        }
+        if (!File.Exists(mapping) || !File.Exists(art)) return null;
+        var pair = new AssetPair(mapping, art, 0, label);
+        return await DecodePairAsync(pair, game, 0, palette, token);
+    }
+
     private static string NormalizeGame(string version)
     {
         string v = version.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
