@@ -38,16 +38,23 @@ new = """            bool selected = i == workspace.SelectedObjectIndex;
             {
                 int sw = sprite.Pixels.GetLength(0), sh = sprite.Pixels.GetLength(1);
                 Color[] colors = GetPaletteColors(sprite.Palette);
-                float ox = x + sprite.OriginX * ObjectScale, oy = y + sprite.OriginY * ObjectScale;
+                // Sprite pixels are native Genesis pixels; world-coordinate scaling applies only to the object anchor.
+                float ox = x + sprite.OriginX, oy = y + sprite.OriginY;
                 for (int sy = 0; sy < sh; sy++)
-                for (int sx = 0; sx < sw; sx++)
                 {
-                    int index = sprite.Pixels[sx, sy];
-                    if (index == 0) continue;
-                    canvas.FillColor = colors[index % colors.Length];
-                    canvas.FillRectangle(ox + sx * ObjectScale, oy + sy * ObjectScale, ObjectScale + 0.02f, ObjectScale + 0.02f);
+                    int sx = 0;
+                    while (sx < sw)
+                    {
+                        int index = sprite.Pixels[sx, sy];
+                        if (index == 0) { sx++; continue; }
+                        int run = sx + 1;
+                        while (run < sw && sprite.Pixels[run, sy] == index) run++;
+                        canvas.FillColor = colors[index % colors.Length];
+                        canvas.FillRectangle(ox + sx, oy + sy, run - sx + 0.02f, 1.02f);
+                        sx = run;
+                    }
                 }
-                if (selected) { canvas.StrokeColor = Color.FromArgb("#FFE08A"); canvas.StrokeSize = Math.Max(0.7f, 1.2f / (float)workspace.Zoom); canvas.DrawRectangle(ox, oy, sw * ObjectScale, sh * ObjectScale); }
+                if (selected) { canvas.StrokeColor = Color.FromArgb("#FFE08A"); canvas.StrokeSize = Math.Max(0.7f, 1.2f / (float)workspace.Zoom); canvas.DrawRectangle(ox, oy, sw, sh); }
             }
             else
             {
