@@ -48,7 +48,7 @@ new = """            bool selected = i == workspace.SelectedObjectIndex;
                 int sw = sprite.Pixels.GetLength(0), sh = sprite.Pixels.GetLength(1);
                 Color[] colors = GetPaletteColors(sprite.Palette);
                 // Sprite pixels are native Genesis pixels; world-coordinate scaling applies only to the object anchor.
-                float ox = x + sprite.OriginX, oy = y + sprite.OriginY;
+                float ox = x + sprite.OriginX * ObjectScale, oy = y + sprite.OriginY * ObjectScale;
                 for (int sy = 0; sy < sh; sy++)
                 {
                     int sx = 0;
@@ -59,11 +59,11 @@ new = """            bool selected = i == workspace.SelectedObjectIndex;
                         int run = sx + 1;
                         while (run < sw && sprite.Pixels[run, sy] == index) run++;
                         canvas.FillColor = colors[index % colors.Length];
-                        canvas.FillRectangle(ox + sx, oy + sy, run - sx + 0.02f, 1.02f);
+                        canvas.FillRectangle(ox + sx * ObjectScale, oy + sy * ObjectScale, (run - sx) * ObjectScale + 0.02f, ObjectScale + 0.02f);
                         sx = run;
                     }
                 }
-                if (selected) { canvas.StrokeColor = Color.FromArgb("#FFE08A"); canvas.StrokeSize = Math.Max(0.7f, 1.2f / (float)workspace.Zoom); canvas.DrawRectangle(ox, oy, sw, sh); }
+                if (selected) { canvas.StrokeColor = Color.FromArgb("#FFE08A"); canvas.StrokeSize = Math.Max(0.7f, 1.2f / (float)workspace.Zoom); canvas.DrawRectangle(ox, oy, sw * ObjectScale, sh * ObjectScale); }
             }
             else
             {
@@ -88,9 +88,9 @@ player_method = """    private void DrawPlayerSprite(ICanvas canvas, IReadOnlyLi
         int width = sprite.Pixels.GetLength(0), height = sprite.Pixels.GetLength(1);
         foreach (LevelMarker marker in starts)
         {
-            float x = marker.X * ObjectScale + sprite.OriginX;
-            float y = marker.Y * ObjectScale + sprite.OriginY;
-            if (x + width < left || x > right || y + height < top || y > bottom) continue;
+            float x = marker.X * ObjectScale + sprite.OriginX * ObjectScale;
+            float y = marker.Y * ObjectScale + sprite.OriginY * ObjectScale;
+            if (x + width * ObjectScale < left || x > right || y + height * ObjectScale < top || y > bottom) continue;
             for (int py = 0; py < height; py++)
             {
                 int px = 0;
@@ -101,7 +101,7 @@ player_method = """    private void DrawPlayerSprite(ICanvas canvas, IReadOnlyLi
                     int run = px + 1;
                     while (run < width && sprite.Pixels[run, py] == color) run++;
                     canvas.FillColor = colors[color % colors.Length];
-                    canvas.FillRectangle(x + px, y + py, run - px + 0.02f, 1.02f);
+                    canvas.FillRectangle(x + px * ObjectScale, y + py * ObjectScale, (run - px) * ObjectScale + 0.02f, ObjectScale + 0.02f);
                     px = run;
                 }
             }
@@ -121,7 +121,7 @@ ring_method = """    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<
         int width = sprite.Pixels.GetLength(0), height = sprite.Pixels.GetLength(1);
         foreach (LevelMarker marker in markers)
         {
-            float x = marker.X + sprite.OriginX, y = marker.Y + sprite.OriginY;
+            float x = marker.X * ObjectScale + sprite.OriginX * ObjectScale, y = marker.Y * ObjectScale + sprite.OriginY * ObjectScale;
             if (x + width < left || x > right || y + height < top || y > bottom) continue;
             for (int py = 0; py < height; py++)
             {
