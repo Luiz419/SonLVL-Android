@@ -135,10 +135,14 @@ path.write_text(text, encoding="utf-8")
 
 # 4) MainPage: bigger cache, throttled invalidate, no full recompose on paint
 text = main_page.read_text(encoding="utf-8")
-text = replace_once(text,
-    "()=>MainThread.BeginInvokeOnMainThread(()=>_canvas.Invalidate()),48));",
-    "RequestCanvasInvalidate, Math.Clamp(sceneData.ChunkCount + 8, 48, 640)));",
-    "region cache creation")
+# The Sonic 2 patch installs the region cache using this callback. Replace
+# only that callback/capacity pair; fail with useful context if it is absent.
+old_cache_callback = "() => MainThread.BeginInvokeOnMainThread(() => _canvas.Invalidate()), 48));"
+new_cache_callback = "RequestCanvasInvalidate, Math.Clamp(sceneData.ChunkCount + 8, 48, 640)));"
+if old_cache_callback in text:
+    text = text.replace(old_cache_callback, new_cache_callback, 1)
+elif new_cache_callback not in text:
+    raise SystemExit("Criação do cache regional não encontrada na MainPage.cs; verifique ApplySonic2Regions.py.")
 text = replace_once(text,
     "    private async Task RefreshLayoutPreviewAsync()\n    {\n",
     '''    private int _invalidatePending;
