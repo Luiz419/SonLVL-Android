@@ -89,6 +89,27 @@ if "ReadClassic(byte[] data" not in s:
     if anchor not in s: raise SystemExit("ObjectLayoutCodec insertion point not found")
     s = s.replace(anchor, method + anchor, 1)
 p.write_text(s, encoding="utf-8")
+if "WriteClassic(IReadOnlyList<LevelObject>" not in s:
+    pos = s.index("    public static byte[] WriteSonic3K(")
+    writer = """    public static byte[] WriteClassic(IReadOnlyList<LevelObject> objects, bool terminator = true, ByteOrder byteOrder = ByteOrder.BigEndian)
+    {
+        var data = new byte[(objects.Count + (terminator ? 1 : 0)) * 6];
+        int offset = 0;
+        foreach (var item in objects)
+        {
+            WriteU16(data, offset, (ushort)Math.Clamp(item.X, 0, 0xFFFF), byteOrder);
+            ushort flags = (ushort)(Math.Clamp(item.Y, 0, 0x0FFF) |
+                (item.LongDistance ? 0x1000 : 0) | (item.XFlip ? 0x2000 : 0) |
+                (item.YFlip ? 0x4000 : 0) | (item.RememberState ? 0x8000 : 0));
+            WriteU16(data, offset + 2, flags, byteOrder);
+            data[offset + 4] = item.Id; data[offset + 5] = item.SubType; offset += 6;
+        }
+        if (terminator) WriteU16(data, offset, 0xFFFF, byteOrder);
+        return data;
+    }
+
+"""
+    s = s[:pos] + writer + s[pos:]
 
 # Enable classic object formats and load sprites after the level art/palette is ready.
 p = next(x for x in root.rglob("MainPage.cs") if x.parent.name == "SonLVL.Mobile")
@@ -129,5 +150,9 @@ load = """        if (_workspace.Objects.Count > 0)
 if "ObjectSpriteLoader.LoadAsync(" not in s:
     if anchor not in s: raise SystemExit("MainPage sprite-load insertion point not found")
     s = s.replace(anchor, load + anchor, 1)
+# Use the matching classic writer when saving object edits.
+s = s.replace(
+    'ObjectLayoutCodec.WriteSonic3K(_workspace.Objects, terminator: true, byteOrder: _workspace.ObjectLayoutByteOrder)',
+    '(_workspace.ObjectLayoutFormat=="S1" ? ObjectLayoutCodec.WriteClassic(_workspace.Objects,true,_workspace.ObjectLayoutByteOrder) : _workspace.ObjectLayoutFormat=="S2" ? ObjectLayoutCodec.WriteSonic2(_workspace.Objects,true,_workspace.ObjectLayoutByteOrder) : ObjectLayoutCodec.WriteSonic3K(_workspace.Objects,true,_workspace.ObjectLayoutByteOrder))', 1)
 p.write_text(s, encoding="utf-8")
 print("Object sprite rendering and classic S1/S2 object layouts applied.")
