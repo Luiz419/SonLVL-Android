@@ -1,6 +1,33 @@
 from pathlib import Path
-r=Path("source/SonLVL-Android-Port")
-if not r.exists(): raise SystemExit("Pasta extraída do SonLVL não encontrada")
+
+# O ZIP pode conter uma pasta-raiz com nome/versionamento diferente.
+# Localiza o projeto pela estrutura real, sem depender do nome do diretório.
+source = Path("source")
+candidates = []
+for core_dir in source.rglob("SonLVL.Core"):
+    root = core_dir.parent
+    required = (
+        root / "SonLVL.Mobile" / "MainPage.cs",
+        root / "SonLVL.Mobile" / "Editor",
+        root / "SonLVL.Core.Tests" / "Program.cs",
+        core_dir / "Formats",
+    )
+    if all(path.exists() for path in required):
+        candidates.append(root)
+
+if len(candidates) != 1:
+    print("Raízes candidatas encontradas:")
+    for candidate in candidates:
+        print(" -", candidate)
+    print("Estrutura observada em source/:")
+    for path in sorted(source.rglob("*.csproj")):
+        print(" -", path)
+    raise SystemExit(
+        f"Esperava exatamente uma raiz SonLVL Android compatível; encontrei {len(candidates)}."
+    )
+
+r = candidates[0]
+print("Projeto SonLVL localizado:", r)
 core=r/"SonLVL.Core/Formats"; ed=r/"SonLVL.Mobile/Editor"; main=r/"SonLVL.Mobile/MainPage.cs"
 
 (core/"LevelSceneRegionCache.cs").write_text(r'''namespace SonLVL.Core.Formats;
