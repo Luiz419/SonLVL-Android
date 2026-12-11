@@ -251,6 +251,10 @@ jobs:
         run: |
           python3 patches/ApplyClassicSpriteMappings.py
 
+      - name: Apply object sprite rendering and Sonic 1/2 object layouts
+        run: |
+          python3 patches/ApplyObjectSpriteRendering.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
