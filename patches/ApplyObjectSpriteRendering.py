@@ -93,25 +93,24 @@ p.write_text(s, encoding="utf-8")
 # Enable classic object formats and load sprites after the level art/palette is ready.
 p = next(x for x in root.rglob("MainPage.cs") if x.parent.name == "SonLVL.Mobile")
 s = p.read_text(encoding="utf-8")
-old = """        if (objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+old = """        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
+        if (s2Objects || objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
             || objectFormat.Equals("SKC", StringComparison.OrdinalIgnoreCase))
         {
 """
-new = """        if (objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
-            || objectFormat.Equals("SKC", StringComparison.OrdinalIgnoreCase)
-            || objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase)
-            || objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
-            || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase))
+new = """        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);
+        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
+        bool classicObjects = s1Objects || s2Objects;
+        if (classicObjects || objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("SKC", StringComparison.OrdinalIgnoreCase))
         {
-            bool classicObjects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase)
-                || objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
-                || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
 """
-if "bool classicObjects = objectFormat" not in s:
-    if old not in s: raise SystemExit("MainPage object-format branch not found")
+if "bool s1Objects = objectFormat" not in s:
+    if old not in s: raise SystemExit("S2Regions object-format anchor not found")
     s = s.replace(old, new, 1)
-s = s.replace("ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder)",
-              "classicObjects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder)", 1)
+s = s.replace("(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
+              "(s1Objects || s2Objects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))", 1)
+s = s.replace('s2Objects ? "S2" : "S3K"', 's1Objects ? "S1" : s2Objects ? "S2" : "S3K"', 1)
 anchor = "        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
 load = """        if (_workspace.Objects.Count > 0)
         {
