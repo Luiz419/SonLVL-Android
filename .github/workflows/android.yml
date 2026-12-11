@@ -348,6 +348,31 @@ jobs:
               raise SystemExit("Expressao esperada nao encontrada em SpriteAsmConverter.cs")
           PY
 
+      - name: Fix chunk round-trip test syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = list(Path("source").rglob("SonLVL.Core.Tests/Program.cs"))
+          if len(files) != 1:
+              raise SystemExit(f"Esperava um Program.cs de testes; encontrei {len(files)}")
+          file = files[0]
+          lines = file.read_text(encoding="utf-8").splitlines()
+          indexes = [i for i, line in enumerate(lines) if "var chunkRoundTripSource =" in line]
+          if len(indexes) != 1:
+              raise SystemExit("Declaracao chunkRoundTripSource nao encontrada de forma unica")
+          i = indexes[0]
+          line = lines[i]
+          if "))).ToArray() };" in line:
+              print("Sintaxe do teste chunk ja corrigida:", file)
+          elif ")).ToArray() };" in line:
+              lines[i] = line.replace(")).ToArray() };", "))).ToArray() };", 1)
+              file.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+              print("Fechamento de Select corrigido:", file)
+          else:
+              raise SystemExit(f"Formato inesperado na linha {i+1}: {line}")
+          PY
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
