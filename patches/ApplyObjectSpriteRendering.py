@@ -137,11 +137,16 @@ load = """        if (_workspace.Objects.Count > 0)
         {
             try
             {
+                var spriteDiagnostics = new List<string>();
                 var sprites = await Task.Run(async () => await ObjectSpriteLoader.LoadAsync(
                     project.ObjectDefinitions, _workspace.Objects, project.GameVersion,
-                    loadedGraphics?.Palette ?? _workspace.ArtPalette));
+                    loadedGraphics?.Palette ?? _workspace.ArtPalette, diagnostics: spriteDiagnostics));
                 _workspace.SetObjectSprites(sprites);
                 status.Add($"Sprites de objetos carregados: {sprites.Count} combinações ID/SubType.");
+                foreach (string diagnostic in spriteDiagnostics.Take(8))
+                    status.Add("Sprite não carregado: " + diagnostic);
+                if (spriteDiagnostics.Count > 8)
+                    status.Add($"Mais {spriteDiagnostics.Count - 8} diagnósticos de sprites não exibidos.");
             }
             catch (Exception ex) { status.Add("Falha ao carregar sprites dos objetos: " + ex.Message); }
         }
