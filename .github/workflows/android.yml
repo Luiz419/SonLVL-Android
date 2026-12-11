@@ -327,6 +327,27 @@ jobs:
                   print(f"{n}: {lines[n-1]!r}")
           PY
 
+      - name: Fix SpriteAsmConverter Convert name collision
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = list(Path("source").rglob("SpriteAsmConverter.cs"))
+          if len(files) != 1:
+              raise SystemExit(f"Esperava um SpriteAsmConverter.cs; encontrei {len(files)}")
+          file = files[0]
+          text = file.read_text(encoding="utf-8")
+          old = "return Convert.ToInt64(value[1..], 2);"
+          new = "return System.Convert.ToInt64(value[1..], 2);"
+          if new in text:
+              print("Colisao Convert ja corrigida:", file)
+          elif old in text:
+              file.write_text(text.replace(old, new, 1), encoding="utf-8")
+              print("Colisao Convert corrigida:", file)
+          else:
+              raise SystemExit("Expressao esperada nao encontrada em SpriteAsmConverter.cs")
+          PY
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
