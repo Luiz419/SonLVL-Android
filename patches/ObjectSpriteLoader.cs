@@ -84,6 +84,27 @@ internal static class ObjectSpriteLoader
     private static AssetPair? FindPair(string root, string game, byte id, byte subtype)
     {
         string hex = id.ToString("X2", CultureInfo.InvariantCulture);
+        if (game == "S3K")
+        {
+            string? objectName = FindS3KObjectName(root, id);
+            if (objectName is null) return null;
+            var maps = Directory.EnumerateFiles(root, "*.asm", SearchOption.AllDirectories)
+                .Where(p => Path.GetFileName(p).StartsWith("Map - ", StringComparison.OrdinalIgnoreCase));
+            string normalized = NormalizeName(objectName);
+            string? mapping = maps
+                .Select(p => (Path: p, Score: Similarity(normalized, NormalizeName(Path.GetFileNameWithoutExtension(p).Replace("Map - ", "", StringComparison.OrdinalIgnoreCase)))))
+                .OrderByDescending(x => x.Score).Where(x => x.Score >= 0.72).Select(x => x.Path).FirstOrDefault();
+            if (mapping is null) return null;
+            string folder = Path.GetDirectoryName(mapping)!;
+            var arts = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Where(p => new[] { ".NEM", ".UNC", ".KOS", ".KOSM", ".BIN" }.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase));
+            string? art = arts
+                .Select(p => (Path: p, Score: Similarity(normalized, NormalizeName(Path.GetFileNameWithoutExtension(p)))))
+                .OrderByDescending(x => x.Score).Where(x => x.Score >= 0.55).Select(x => x.Path).FirstOrDefault();
+            if (art is null) return null;
+            return new AssetPair(mapping, art, subtype, null);
+        }
+
         string mapPath = game switch
         {
             "S1" => Path.Combine(root, "_maps", "obj" + hex.ToLowerInvariant() + ".asm"),
@@ -123,6 +144,28 @@ internal static class ObjectSpriteLoader
         return new AssetPair(mapPath, artPath, subtype, game == "S2" ? "Map_obj" + hex : null);
     }
 
+    private static string? FindS3KObjectName(string root, byte id)
+    {
+        string idText = id.ToString(CultureInfo.InvariantCulture);
+        string[] tables =
+        {
+            Path.Combine(root, "Levels", "Misc", "Object pointers - S3 Set.asm"),
+            Path.Combine(root, "Levels", "Misc", "Object pointers - SK Set 1.asm"),
+            Path.Combine(root, "Levels", "Misc", "Object pointers - SK Set 2.asm")
+        };
+        foreach (string table in tables)
+        {
+            if (!File.Exists(table)) continue;
+            foreach (string line in File.ReadLines(table))
+            {
+                Match match = Regex.Match(line, @"dc\.l\s+Obj_([A-Za-z0-9_]+).*?;\s*(\d+)");
+                if (match.Success && match.Groups[2].Value == idText)
+                    return match.Groups[1].Value;
+            }
+        }
+        return null;
+    }
+
     private static string NormalizeName(string value) =>
         Regex.Replace(value.ToLowerInvariant(), "[^a-z0-9]", "");
 
@@ -154,7 +197,7 @@ internal static class ObjectSpriteLoader
         {
             "S1" => GenesisClassicSpriteMappingCodec.ReadSonic1AsmFrame(asm, pair.Frame, null),
             "S2" => GenesisClassicSpriteMappingCodec.ReadSonic2Asm(asm, pair.Label!),
-            _ => throw new NotSupportedException("O índice de objetos do Sonic 3K ainda precisa ser resolvido pela tabela de ponteiros da decompilação.")
+            _ => GenesisSpriteMappingCodec.ReadSonic3KAsm(asm, pair.Frame, pair.Label)
         };
         if (mapping.Pieces.Count == 0) return null;
 
