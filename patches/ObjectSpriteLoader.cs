@@ -12,7 +12,7 @@ internal sealed record ObjectSprite(byte[,] Pixels, uint[] Palette, int OriginX,
 /// </summary>
 internal static class ObjectSpriteLoader
 {
-    private sealed record AssetPair(string Mapping, string Art, int Frame = 0, string? Label = null);
+    private sealed record AssetPair(string Mapping, string Art, int Frame = 0, string? Label = null, int PaletteLine = 0);
     private static readonly Dictionary<(string Game, byte Id), string[]> KnownArt = new()
     {
         [("S1", 0x25)] = new[] { "rings.bin", "ring.nem" },
@@ -207,7 +207,7 @@ internal static class ObjectSpriteLoader
             if (!frame.Success) return null;
             frameLabel = frame.Groups[1].Value;
         }
-        return new AssetPair(mapPath, artPath, 0, frameLabel);
+        return new AssetPair(mapPath, artPath, 0, frameLabel, game == "S2" ? FindS2PaletteLine(root, hex) : 0);
     }
 
     private static string? FindS2Mapping(string root, string hex)
@@ -215,22 +215,41 @@ internal static class ObjectSpriteLoader
         string source = Path.Combine(root, "s2.asm");
         if (!File.Exists(source)) return null;
         string asm = File.ReadAllText(source);
-        Match include = Regex.Match(asm,
-            @"(?im)^Obj" + hex + @"_Map[A-Za-z0-9_]*:\s*include\s+""(mappings/sprite/[^""]+\.asm)""");
-        if (!include.Success)
+        Match objectLabel = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
+        if (!objectLabel.Success) return null;
+        int start = objectLabel.Index + objectLabel.Length;
+        Match nextObject = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
+        string body = asm.Substring(start, nextObject.Success ? nextObject.Index : Math.Min(asm.Length - start, 24000));
+        Match pointer = Regex.Match(body, @"#(Obj" + hex + @"_Map[A-Za-z0-9_]*|Map_[A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
+        if (pointer.Success)
         {
-            Match label = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
-            if (!label.Success) return null;
-            int start = label.Index + label.Length;
-            Match next = Regex.Match(asm[start..], @"(?im)^\s*(?:;\s*Object\s+[0-9A-F]+|Obj[0-9A-F]{2}:)");
-            string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 16000));
-            include = Regex.Match(body, @"include\s+""(mappings/sprite/[^""]+\.asm)""", RegexOptions.IgnoreCase);
+            string label = Regex.Escape(pointer.Groups[1].Value);
+            Match includeByLabel = Regex.Match(asm, @"(?im)^" + label + @":\s*include\s+""(mappings/sprite/[^""]+\.asm)""");
+            if (includeByLabel.Success)
+            {
+                string candidate = Path.Combine(root, includeByLabel.Groups[1].Value.Replace("/", Path.DirectorySeparatorChar.ToString()));
+                if (File.Exists(candidate)) return candidate;
+            }
         }
+        Match include = Regex.Match(asm, @"(?im)^Obj" + hex + @"_Map[A-Za-z0-9_]*:\s*include\s+""(mappings/sprite/[^""]+\.asm)""");
         if (!include.Success) return null;
-        string path = Path.Combine(root, include.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(root, include.Groups[1].Value.Replace("/", Path.DirectorySeparatorChar.ToString()));
         return File.Exists(path) ? path : null;
     }
 
+    private static int FindS2PaletteLine(string root, string hex)
+    {
+        string source = Path.Combine(root, "s2.asm");
+        if (!File.Exists(source)) return 0;
+        string asm = File.ReadAllText(source);
+        Match label = Regex.Match(asm, @"(?im)^Obj" + hex + @":");
+        if (!label.Success) return 0;
+        int start = label.Index + label.Length;
+        Match next = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
+        string body = asm.Substring(start, next.Success ? next.Index : Math.Min(asm.Length - start, 24000));
+        Match tile = Regex.Match(body, @"make_art_tile\s*\([^,]+,\s*(\d+)\s*,", RegexOptions.IgnoreCase);
+        return tile.Success && int.TryParse(tile.Groups[1].Value, out int line) ? Math.Clamp(line, 0, 3) : 0;
+    }
     private static string? FindS2Art(string root, string hex)
     {
         string source = Path.Combine(root, "s2.asm");
@@ -342,7 +361,7 @@ internal static class ObjectSpriteLoader
             byte color = tiles[tx, ty];
             if (color == 0) continue;
             pixels[piece.X + px - minX, piece.Y + py - minY] =
-                (byte)(((piece.Palette & 3) * 16) + color);
+                (byte)((((pair.PaletteLine + piece.Palette) & 3) * 16) + color);
         }
         return new ObjectSprite(pixels, palette, minX, minY);
     }
