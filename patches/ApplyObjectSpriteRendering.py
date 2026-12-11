@@ -10,8 +10,11 @@ s = p.read_text(encoding="utf-8")
 anchor = "    private readonly List<LevelObject> _objects = new();"
 add = """    private readonly Dictionary<(byte Id, byte SubType), ObjectSprite> _objectSprites = new();
     private ObjectSprite? _playerSprite;
+    private ObjectSprite? _ringSprite;
     internal ObjectSprite? PlayerSprite => _playerSprite;
+    internal ObjectSprite? RingSprite => _ringSprite;
     internal void SetPlayerSprite(ObjectSprite? sprite) => _playerSprite = sprite;
+    internal void SetRingSprite(ObjectSprite? sprite) => _ringSprite = sprite;
     internal bool TryGetObjectSprite(byte id, byte subtype, out ObjectSprite sprite) =>
         _objectSprites.TryGetValue((id, subtype), out sprite!);
     internal void SetObjectSprites(IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite> sprites)
@@ -103,7 +106,37 @@ player_method = """    private void DrawPlayerSprite(ICanvas canvas, IReadOnlyLi
     }
 
 """
-draw_anchor = "    private void DrawObjects(ICanvas canvas, float left, float top, float right, float bottom)"
+draw_anchor = "    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<LevelMarker> markers,
+        float left, float top, float right, float bottom)
+    {
+        if (workspace.RingSprite is not { } sprite)
+        {
+            DrawMarkers(canvas, markers, left, top, right, bottom, Color.FromArgb("#42D392"), false);
+            return;
+        }
+        Color[] colors = GetPaletteColors(sprite.Palette);
+        int width = sprite.Pixels.GetLength(0), height = sprite.Pixels.GetLength(1);
+        foreach (LevelMarker marker in markers)
+        {
+            float x = marker.X + sprite.OriginX, y = marker.Y + sprite.OriginY;
+            if (x + width < left || x > right || y + height < top || y > bottom) continue;
+            for (int py = 0; py < height; py++)
+            {
+                int px = 0;
+                while (px < width)
+                {
+                    int color = sprite.Pixels[px, py];
+                    if (color == 0) { px++; continue; }
+                    int run = px + 1;
+                    while (run < width && sprite.Pixels[run, py] == color) run++;
+                    canvas.FillColor = colors[color % colors.Length];
+                    canvas.FillRectangle(x + px, y + py, run - px + 0.02f, 1.02f);
+                    px = run;
+                }
+            }
+        }
+    }
+    private void DrawObjects(ICanvas canvas, float left, float top, float right, float bottom)"
 if draw_anchor in s and "private void DrawPlayerSprite(" not in s:
     s = s.replace(draw_anchor, player_method + draw_anchor, 1)
 p.write_text(s, encoding="utf-8")
@@ -178,7 +211,15 @@ s = s.replace("(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder)
               "(s1Objects || s2Objects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))", 1)
 s = s.replace('s2Objects ? "S2" : "S3K"', 's1Objects ? "S1" : s2Objects ? "S2" : "S3K"', 1)
 anchor = "        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
-load = """        if (_workspace.Objects.Count > 0)
+load = """        try
+        {
+            var ringSprite = await Task.Run(async () => await ObjectSpriteLoader.LoadRingAsync(
+                project.ConfigPath, project.GameVersion, loadedGraphics?.Palette ?? _workspace.ArtPalette));
+            _workspace.SetRingSprite(ringSprite);
+            status.Add(ringSprite is null ? "Sprite de anel não localizado na decompilação." : "Sprite e paleta dos anéis carregados da decompilação.");
+        }
+        catch (Exception ex) { status.Add("Falha ao carregar sprite dos anéis: " + ex.Message); }
+        if (_workspace.Objects.Count > 0)
         {
             try
             {
