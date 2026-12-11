@@ -69,7 +69,9 @@ public static partial class GenesisSpriteMappingCodec
             byte width = (byte)(((size >> 2) & 3) + 1);
             byte height = (byte)((size & 3) + 1);
             ushort attributes = (ushort)((bytes[offset + 2] << 8) | bytes[offset + 3]);
-            sbyte x = unchecked((sbyte)bytes[offset + 4]);
+            // Sonic 3K stores X as a big-endian word in bytes 4–5; keep
+            // the signed low byte used by the current sprite-piece model.
+            sbyte x = unchecked((sbyte)bytes[offset + 5]);
             pieces.Add(new GenesisSpritePiece(y, width, height, attributes, x));
         }
         return new GenesisSpriteFrame(pieces);
