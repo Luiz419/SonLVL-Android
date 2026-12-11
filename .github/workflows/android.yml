@@ -231,6 +231,10 @@ jobs:
         run: |
           python3 patches/ApplySonic2Regions.py
 
+      - name: Apply Sonic 1 separate project layout
+        run: |
+          python3 patches/ApplySonic1ProjectLayout.py
+
       - name: Apply performance patches
         run: |
           python3 patches/ApplyPerformance.py
