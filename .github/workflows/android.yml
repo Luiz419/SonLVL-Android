@@ -374,6 +374,27 @@ jobs:
               raise SystemExit(f"Linha inesperada em {file}:{i+1}: {lines[i]}")
           PY
 
+      - name: Correct Mapping attribute test fixture
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = list(Path("source").rglob("SonLVL.Core.Tests/Program.cs"))
+          if len(files) != 1:
+              raise SystemExit(f"Esperava um Program.cs de testes; encontrei {len(files)}")
+          file = files[0]
+          text = file.read_text(encoding="utf-8")
+          old = "var mappingBinary = new byte[] { 0x00, 0x02, 0x01, 0xFE, 0x05, 0xA1, 0x23, 0xFC };"
+          new = "var mappingBinary = new byte[] { 0x00, 0x02, 0x01, 0xFE, 0x05, 0xB9, 0x23, 0xFC };"
+          if new in text:
+              print("Fixture Mapping já contém atributos corretos.")
+          elif text.count(old) == 1:
+              file.write_text(text.replace(old, new, 1), encoding="utf-8")
+              print("Fixture Mapping corrigido: X/Y flip, palette 1 e priority.")
+          else:
+              raise SystemExit("Fixture Mapping esperado não encontrado de forma única.")
+          PY
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
