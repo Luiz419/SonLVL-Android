@@ -137,7 +137,7 @@ path.write_text(text, encoding="utf-8")
 text = main_page.read_text(encoding="utf-8")
 # The Sonic 2 patch installs the region cache using this callback. Replace
 # only that callback/capacity pair; fail with useful context if it is absent.
-old_cache_callback = "() => MainThread.BeginInvokeOnMainThread(() => _canvas.Invalidate()), 48));"
+old_cache_callback = "()=>MainThread.BeginInvokeOnMainThread(()=>_canvas.Invalidate()),48));"
 new_cache_callback = "RequestCanvasInvalidate, Math.Clamp(sceneData.ChunkCount + 8, 48, 640)));"
 if old_cache_callback in text:
     text = text.replace(old_cache_callback, new_cache_callback, 1)
