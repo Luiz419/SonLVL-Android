@@ -1,0 +1,134 @@
+from pathlib import Path
+root = Path("source/SonLVL-Android-Port")
+if not root.exists(): raise SystemExit("Pasta extraida do SonLVL nao encontrada")
+mobile = root / "SonLVL.Mobile/Editor"
+(mobile / "ObjectSpriteLoader.cs").write_text(Path("patches/ObjectSpriteLoader.cs").read_text(encoding="utf-8"), encoding="utf-8")
+
+# Add an in-memory sprite cache to the workspace.
+p = mobile / "EditorWorkspace.cs"
+s = p.read_text(encoding="utf-8")
+anchor = "    private readonly List<LevelObject> _objects = new();"
+add = """    private readonly Dictionary<(byte Id, byte SubType), ObjectSprite> _objectSprites = new();
+    internal bool TryGetObjectSprite(byte id, byte subtype, out ObjectSprite sprite) =>
+        _objectSprites.TryGetValue((id, subtype), out sprite!);
+    internal void SetObjectSprites(IReadOnlyDictionary<(byte Id, byte SubType), ObjectSprite> sprites)
+    {
+        _objectSprites.Clear();
+        foreach (var pair in sprites) _objectSprites[pair.Key] = pair.Value;
+    }
+"""
+if "TryGetObjectSprite" not in s:
+    if anchor not in s: raise SystemExit("EditorWorkspace insertion point not found")
+    s = s.replace(anchor, add + anchor, 1)
+s = s.replace("_objects.Clear();\n        _objectNames.Clear();", "_objects.Clear();\n        _objectSprites.Clear();\n        _objectNames.Clear();", 1)
+p.write_text(s, encoding="utf-8")
+
+# Render the real indexed sprite; retain the marker for unsupported definitions.
+p = mobile / "PixelCanvasDrawable.cs"
+s = p.read_text(encoding="utf-8")
+old = """            bool selected = i == workspace.SelectedObjectIndex;
+            canvas.FillColor = selected ? Color.FromArgb("#FFE08A") : Color.FromArgb("#FF6B6B");
+            canvas.FillCircle(x, y, selected ? 5.5f : 4f);
+            canvas.StrokeColor = Color.FromArgb("#171B22");
+            canvas.StrokeSize = 1.2f;
+            canvas.DrawCircle(x, y, selected ? 5.5f : 4f);
+"""
+new = """            bool selected = i == workspace.SelectedObjectIndex;
+            if (workspace.TryGetObjectSprite(item.Id, item.SubType, out ObjectSprite sprite))
+            {
+                int sw = sprite.Pixels.GetLength(0), sh = sprite.Pixels.GetLength(1);
+                Color[] colors = GetPaletteColors(sprite.Palette);
+                float ox = x + sprite.OriginX * ObjectScale, oy = y + sprite.OriginY * ObjectScale;
+                for (int sy = 0; sy < sh; sy++)
+                for (int sx = 0; sx < sw; sx++)
+                {
+                    int index = sprite.Pixels[sx, sy];
+                    if (index == 0) continue;
+                    canvas.FillColor = colors[index % colors.Length];
+                    canvas.FillRectangle(ox + sx * ObjectScale, oy + sy * ObjectScale, ObjectScale + 0.02f, ObjectScale + 0.02f);
+                }
+                if (selected) { canvas.StrokeColor = Color.FromArgb("#FFE08A"); canvas.StrokeSize = Math.Max(0.7f, 1.2f / (float)workspace.Zoom); canvas.DrawRectangle(ox, oy, sw * ObjectScale, sh * ObjectScale); }
+            }
+            else
+            {
+                canvas.FillColor = selected ? Color.FromArgb("#FFE08A") : Color.FromArgb("#FF6B6B");
+                canvas.FillCircle(x, y, selected ? 5.5f : 4f);
+                canvas.StrokeColor = Color.FromArgb("#171B22");
+                canvas.StrokeSize = 1.2f;
+                canvas.DrawCircle(x, y, selected ? 5.5f : 4f);
+            }
+"""
+if "TryGetObjectSprite(item.Id" not in s:
+    if old not in s: raise SystemExit("DrawObjects anchor not found")
+    s = s.replace(old, new, 1)
+p.write_text(s, encoding="utf-8")
+
+# Classic S1/S2 object placement records are six bytes (X, Y, ID, subtype).
+p = root / "SonLVL.Core/Formats/ObjectLayoutCodec.cs"
+s = p.read_text(encoding="utf-8")
+anchor = "    public static IReadOnlyList<LevelObject> ReadSonic3K(byte[] data, ByteOrder byteOrder = ByteOrder.BigEndian)"
+method = """    public static IReadOnlyList<LevelObject> ReadClassic(byte[] data, ByteOrder byteOrder = ByteOrder.BigEndian)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length == 0) return Array.Empty<LevelObject>();
+        if (data.Length % 6 != 0) throw new InvalidDataException("Arquivo de objetos clássico inválido: esperado múltiplo de 6 bytes.");
+        var result = new List<LevelObject>();
+        for (int offset = 0; offset < data.Length; offset += 6)
+        {
+            ushort x = ReadU16(data, offset, byteOrder), y = ReadU16(data, offset + 2, byteOrder);
+            if (x == 0xFFFF || (x == 0 && y == 0xFFFF)) break;
+            result.Add(new LevelObject(x, y & 0x0FFF, data[offset + 4], data[offset + 5],
+                (y & 0x2000) != 0, (y & 0x4000) != 0, (y & 0x8000) != 0));
+            if (result.Count > 100000) throw new InvalidDataException("O arquivo contém objetos demais para carregar com segurança.");
+        }
+        return result;
+    }
+
+"""
+if "ReadClassic(byte[] data" not in s:
+    if anchor not in s: raise SystemExit("ObjectLayoutCodec insertion point not found")
+    s = s.replace(anchor, method + anchor, 1)
+p.write_text(s, encoding="utf-8")
+
+# Enable classic object formats and load sprites after the level art/palette is ready.
+p = next(x for x in root.rglob("MainPage.cs") if x.parent.name == "SonLVL.Mobile")
+s = p.read_text(encoding="utf-8")
+old = """        if (objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("SKC", StringComparison.OrdinalIgnoreCase))
+        {
+"""
+new = """        if (objectFormat.Equals("S3K", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("SKC", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase))
+        {
+            bool classicObjects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase)
+                || objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
+                || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
+"""
+if "bool classicObjects = objectFormat" not in s:
+    if old not in s: raise SystemExit("MainPage object-format branch not found")
+    s = s.replace(old, new, 1)
+s = s.replace("ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder)",
+              "classicObjects ? ObjectLayoutCodec.ReadClassic(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder)", 1)
+anchor = "        // S3K/SKC scene pipeline: compressed block definitions -> chunk definitions ->"
+load = """        if (_workspace.Objects.Count > 0)
+        {
+            try
+            {
+                var sprites = await Task.Run(async () => await ObjectSpriteLoader.LoadAsync(
+                    project.ObjectDefinitions, _workspace.Objects, project.GameVersion,
+                    loadedGraphics?.Palette ?? _workspace.ArtPalette));
+                _workspace.SetObjectSprites(sprites);
+                status.Add($"Sprites de objetos carregados: {sprites.Count} combinações ID/SubType.");
+            }
+            catch (Exception ex) { status.Add("Falha ao carregar sprites dos objetos: " + ex.Message); }
+        }
+
+"""
+if "ObjectSpriteLoader.LoadAsync(" not in s:
+    if anchor not in s: raise SystemExit("MainPage sprite-load insertion point not found")
+    s = s.replace(anchor, load + anchor, 1)
+p.write_text(s, encoding="utf-8")
+print("Object sprite rendering and classic S1/S2 object layouts applied.")
