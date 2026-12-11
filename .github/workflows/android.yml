@@ -335,6 +335,7 @@ jobs:
           if 'Resources/AppIcon/appicon.png' not in csproj:
               csproj = csproj.replace("</Project>", '''
             <ItemGroup>
+              <MauiIcon Remove="Resources/AppIcon/appicon.svg" />
               <MauiIcon Include="Resources/AppIcon/appicon.png" />
             </ItemGroup>
           </Project>''')
