@@ -468,6 +468,45 @@ jobs:
                   print(f"Alias já presente: {path}")
           PY
 
+      - name: Fix sprite diagnostics and remaining MAUI type conflicts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("source")
+          main_files = [p for p in root.rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if len(main_files) != 1:
+              raise SystemExit(f"Esperava um MainPage.cs; encontrei {len(main_files)}")
+          main = main_files[0]
+          content = main.read_text(encoding="utf-8")
+          sprite_using = "using SonLVL.Core.Sprites;"
+          if sprite_using not in content:
+              index = content.find("namespace ")
+              if index < 0:
+                  raise SystemExit("Namespace não encontrado em MainPage.cs")
+              content = content[:index] + sprite_using + chr(10) + chr(10) + content[index:]
+          old = "Files = new[] { new ShareFile(mapPath), new ShareFile(rotatedPath), new ShareFile(anglePath) }"
+          new = "Files = new List<ShareFile> { new ShareFile(mapPath), new ShareFile(rotatedPath), new ShareFile(anglePath) }"
+          content = content.replace(old, new)
+          main.write_text(content, encoding="utf-8")
+          print("Namespace de sprites e lista de compartilhamento corrigidos.")
+
+          suffix = "SonLVL.Mobile/Editor/PixelCanvasDrawable.cs"
+          matches = [p for p in root.rglob("PixelCanvasDrawable.cs") if p.as_posix().endswith(suffix)]
+          if len(matches) != 1:
+              raise SystemExit(f"Esperava um PixelCanvasDrawable.cs; encontrei {len(matches)}")
+          path = matches[0]
+          content = path.read_text(encoding="utf-8")
+          alias = "using IImage = Microsoft.Maui.Graphics.IImage;"
+          if alias not in content:
+              index = content.find("namespace ")
+              if index < 0:
+                  raise SystemExit(f"Namespace não encontrado em {path}")
+              content = content[:index] + alias + chr(10) + chr(10) + content[index:]
+              path.write_text(content, encoding="utf-8")
+          print("Alias explícito IImage aplicado ao PixelCanvasDrawable.")
+          PY
+
       - name: Build APK
         run: |
           dotnet build "$PROJECT" \
