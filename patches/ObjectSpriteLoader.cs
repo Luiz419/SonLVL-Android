@@ -147,7 +147,7 @@ internal static class ObjectSpriteLoader
         string? frameLabel = null;
         if (game == "S2")
         {
-            Match frame = Regex.Match(mapText, @"(?im)^\s*(Map_obj" + hex + @"_[A-Fa-f0-9]+):\s*spriteHeader");
+            Match frame = Regex.Match(mapText, @"(?im)^\s*(Map_[A-Za-z0-9_]+_[A-Fa-f0-9]+):\s*spriteHeader");
             if (!frame.Success) return null;
             frameLabel = frame.Groups[1].Value;
         }
