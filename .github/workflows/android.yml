@@ -329,7 +329,14 @@ jobs:
 
       - name: Run SonLVL Core regression tests
         run: |
-          dotnet run --project source/SonLVL-Android-Port/SonLVL.Core.Tests/SonLVL.Core.Tests.csproj --configuration Release
+          TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
+          if [ -z "$TEST_PROJECT" ]; then
+            echo "SonLVL.Core.Tests project not found under source/"
+            find source -name '*.csproj' -print
+            exit 1
+          fi
+          echo "Running core regression tests: $TEST_PROJECT"
+          dotnet run --project "$TEST_PROJECT" --configuration Release
 
       - name: Build APK
         run: |
