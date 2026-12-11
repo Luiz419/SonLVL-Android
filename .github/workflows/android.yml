@@ -319,6 +319,7 @@ jobs:
           project_dir = project.parent
           icon_data = Path("assets/appicon.png.base64").read_text(encoding="ascii").strip()
           import base64
+          icon_data += "=" * (-len(icon_data) % 4)
           raw = base64.b64decode(icon_data, validate=True)
           if raw[:8] != bytes([137,80,78,71,13,10,26,10]):
               raise SystemExit("Ícone original não é um PNG válido")
