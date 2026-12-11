@@ -103,4 +103,21 @@ text = text.replace(
     'Zoom: botões +/−, 100% e Ajustar • Gestos: arrastar = mover • pinça = zoom'
 )
 main.write_text(text, encoding="utf-8")
-print("Controles de zoom e ajuste à tela aplicados.")
+
+# Stamp the app package as v0.8.0 (Android versionCode 16 follows v0.7.1's 15).
+projects = list(root.glob("SonLVL.Mobile/*.csproj"))
+if not projects:
+    raise SystemExit("Projeto MAUI não encontrado para atualizar a versão")
+project = projects[0]
+csproj = project.read_text(encoding="utf-8")
+import re
+csproj, display_count = re.subn(
+    r"<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>",
+    "<ApplicationDisplayVersion>0.8.0</ApplicationDisplayVersion>", csproj, count=1)
+csproj, code_count = re.subn(
+    r"<ApplicationVersion>\\d+</ApplicationVersion>",
+    "<ApplicationVersion>16</ApplicationVersion>", csproj, count=1)
+if display_count != 1 or code_count != 1:
+    raise SystemExit("Não foi possível atualizar a versão do APK para 0.8.0")
+project.write_text(csproj, encoding="utf-8")
+print("Controles de zoom e ajuste à tela aplicados; versão do app 0.8.0 (code 16).")
