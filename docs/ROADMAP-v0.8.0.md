@@ -44,3 +44,11 @@ Esta branch prepara a próxima etapa sem alterar a branch main nem remover os pa
 
 ## Estado
 Documento de preparação. Nenhuma funcionalidade é considerada implementada até existir código, build e teste correspondentes.
+
+
+### Sprite rendering milestone — mapping decoder foundation
+
+- Added `GenesisSpriteMappingCodec` for explicit Sonic 3K ASM mapping files: frame-table indirection, piece count, signed X/Y offsets, tile dimensions, tile index, palette, flips, and priority attributes.
+- Added a regression fixture based on the uploaded Sonic 3K Elephant Block mapping format.
+- The Android workflow installs this decoder and adds the regression test to the extracted source before running Core tests.
+- This is only the first stage: XML `ImageFromMappings` loading, per-object sprite selection/composition, and Sonic 1/2 macro-based mapping-table expansion remain pending. The decoder rejects unsupported syntax rather than silently drawing incorrect sprites.
