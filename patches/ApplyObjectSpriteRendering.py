@@ -122,7 +122,7 @@ ring_method = """    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<
         foreach (LevelMarker marker in markers)
         {
             float x = marker.X * ObjectScale + sprite.OriginX * ObjectScale, y = marker.Y * ObjectScale + sprite.OriginY * ObjectScale;
-            if (x + width < left || x > right || y + height < top || y > bottom) continue;
+            if (x + width * ObjectScale < left || x > right || y + height * ObjectScale < top || y > bottom) continue;
             for (int py = 0; py < height; py++)
             {
                 int px = 0;
@@ -133,7 +133,7 @@ ring_method = """    private void DrawRingSprites(ICanvas canvas, IReadOnlyList<
                     int run = px + 1;
                     while (run < width && sprite.Pixels[run, py] == color) run++;
                     canvas.FillColor = colors[color % colors.Length];
-                    canvas.FillRectangle(x + px, y + py, run - px + 0.02f, 1.02f);
+                    canvas.FillRectangle(x + px * ObjectScale, y + py * ObjectScale, (run - px) * ObjectScale + 0.02f, ObjectScale + 0.02f);
                     px = run;
                 }
             }
