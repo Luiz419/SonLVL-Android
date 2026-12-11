@@ -221,6 +221,8 @@ internal static class ObjectSpriteLoader
         Match nextObject = Regex.Match(asm[start..], @"(?im)^Obj[0-9A-F]{2}:");
         string body = asm.Substring(start, nextObject.Success ? nextObject.Index : Math.Min(asm.Length - start, 24000));
         Match pointer = Regex.Match(body, @"#(Obj" + hex + @"_[A-Za-z0-9_]*Map[A-Za-z0-9_]*|Map_[A-Za-z0-9_]+)", RegexOptions.IgnoreCase);
+        if (!pointer.Success)
+            pointer = Regex.Match(asm, @"(?im)subObjData\s+(Obj" + hex + @"_[A-Za-z0-9_]*Map[A-Za-z0-9_]*)", RegexOptions.IgnoreCase);
         if (pointer.Success)
         {
             string label = Regex.Escape(pointer.Groups[1].Value);
