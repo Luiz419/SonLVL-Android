@@ -23,7 +23,7 @@ add = """    private readonly Dictionary<(byte Id, byte SubType), ObjectSprite> 
 if "TryGetObjectSprite" not in s:
     if anchor not in s: raise SystemExit("EditorWorkspace insertion point not found")
     s = s.replace(anchor, add + anchor, 1)
-s = s.replace("_objects.Clear();\n        _objectNames.Clear();", "_objects.Clear();\n        _objectSprites.Clear();\n        _objectNames.Clear();", 1)
+s = s.replace("_objects.Clear();\n        _objectNames.Clear();", "_objects.Clear();\n        _objectSprites.Clear();\n        _playerSprite = null;\n        _objectNames.Clear();", 1)
 p.write_text(s, encoding="utf-8")
 
 # Render the real indexed sprite; retain the marker for unsupported definitions.
