@@ -182,11 +182,14 @@ internal static class ObjectSpriteLoader
     {
         byte[] raw = await File.ReadAllBytesAsync(pair.Art, token);
         string ext = Path.GetExtension(pair.Art).ToUpperInvariant();
-        string compression = ext switch
-        {
-            ".NEM" => "Nemesis", ".KOS" => "Kosinski", ".KOSM" => "KosinskiM",
-            ".ENI" => "Enigma", ".CMP" => "Comper", ".SZD" => "SZDD", _ => "Uncompressed"
-        };
+        string parent = Path.GetDirectoryName(pair.Art) ?? "";
+        string compression = parent.Contains("artnem", StringComparison.OrdinalIgnoreCase) || ext == ".NEM" ? "Nemesis" :
+            parent.Contains("artkos", StringComparison.OrdinalIgnoreCase) || ext == ".KOS" ? "Kosinski" :
+            ext switch
+            {
+                ".KOSM" => "KosinskiM", ".ENI" => "Enigma", ".CMP" => "Comper",
+                ".SZD" => "SZDD", _ => "Uncompressed"
+            };
         byte[] art = compression == "Uncompressed" ? raw :
             LevelGraphicsLoader.DecodeResource(raw, compression, game, pair.Art);
         Array.Resize(ref art, art.Length / 32 * 32);
