@@ -343,6 +343,9 @@ jobs:
               subprocess.run(["convert", str(source_icon), "-background", "none",
                               "-resize", f"{size}x{size}", "-gravity", "center",
                               "-extent", f"{size}x{size}", str(target)], check=True)
+              check = subprocess.check_output(["identify", "-format", "%wx%h", str(target)], text=True)
+              if check != f"{size}x{size}":
+                  raise SystemExit(f"Ícone mipmap inválido em {density}: {check}")
 
           csproj = project.read_text(encoding="utf-8")
           csproj = re.sub(r'<MauiIcon\\b[^>]*/>', '', csproj)
