@@ -33,7 +33,10 @@ old = '''        bool s3kLayout = layoutFormatName.Equals("S3K", StringCompariso
             status.Add("Layout não encontrado: " + layoutAsset.Path);
         else if (layoutAsset is not null)
             status.Add($"Formato de layout '{layoutFormatName}' ainda não é carregado automaticamente.");'''
-new = '''        bool s1Layout = layoutFormatName.Equals("S1", StringComparison.OrdinalIgnoreCase)
+new = '''        string layoutFormatName = level.Settings.GetValueOrDefault("layoutfmt")
+            ?? project.Settings.GetValueOrDefault("layoutfmt")
+            ?? project.GameVersion;
+        bool s1Layout = layoutFormatName.Equals("S1", StringComparison.OrdinalIgnoreCase)
             || layoutFormatName.Equals("SCD", StringComparison.OrdinalIgnoreCase);
         bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
             || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
