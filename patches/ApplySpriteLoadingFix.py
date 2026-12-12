@@ -68,24 +68,24 @@ if len(main_files) != 1:
     raise SystemExit(f"Esperava um MainPage.cs; encontrei {len(main_files)}")
 main = main_files[0]
 text = main.read_text(encoding="utf-8")
-old_call = '''        _workspace.SetObjectDefinitions(project.ObjectDefinitions);
-        await LoadObjectSpritesAsync(project);
-        RefreshLayoutPalette();
-        bool isSkc = project.GameVersion.Equals("SKC", StringComparison.OrdinalIgnoreCase);
-        ByteOrder byteOrder = isSkc ? ByteOrder.LittleEndian : ByteOrder.BigEndian;
-        var status = new List<string>();'''
-new_call = '''        _workspace.SetObjectDefinitions(project.ObjectDefinitions);
-        RefreshLayoutPalette();
-        bool isSkc = project.GameVersion.Equals("SKC", StringComparison.OrdinalIgnoreCase);
-        ByteOrder byteOrder = isSkc ? ByteOrder.LittleEndian : ByteOrder.BigEndian;
-        var status = new List<string>();
-        status.AddRange(await LoadObjectSpritesAsync(project));'''
-if new_call in text:
-    print("Relatório de sprites já conectado ao carregamento da fase.")
-elif text.count(old_call) == 1:
-    text = text.replace(old_call, new_call, 1)
-else:
-    raise SystemExit("Ponto de chamada LoadObjectSpritesAsync não encontrado.")
+# Connect sprite diagnostics to the visible level-load report. Earlier workflow
+# patches may move RefreshLayoutPalette, so anchor on the status list instead
+# of assuming a fixed sequence of statements.
+import re
+method_start = text.find("    private async Task LoadProjectLevelAsync(")
+method_end = text.find("\n    private ", method_start + 1)
+if method_start < 0:
+    raise SystemExit("LoadProjectLevelAsync não encontrado.")
+if method_end < 0:
+    method_end = len(text)
+method = text[method_start:method_end]
+method = re.sub(r"^\s*await LoadObjectSpritesAsync\(project\);\s*\n", "", method, flags=re.M)
+status_line = "        var status = new List<string>();"
+if "status.AddRange(await LoadObjectSpritesAsync(project));" not in method:
+    if method.count(status_line) != 1:
+        raise SystemExit("Lista de status do carregamento da fase não encontrada de forma única.")
+    method = method.replace(status_line, status_line + "\n        status.AddRange(await LoadObjectSpritesAsync(project));", 1)
+text = text[:method_start] + method + text[method_end:]
 
 old_sig = '    private async Task LoadObjectSpritesAsync(SonLvlProject project)\n    {\n        var loaded = new Dictionary<byte, List<Microsoft.Maui.Graphics.IImage>>();'
 new_sig = '    private async Task<IReadOnlyList<string>> LoadObjectSpritesAsync(SonLvlProject project)\n    {\n        var diagnostics = new List<string>();\n        var loaded = new Dictionary<byte, List<Microsoft.Maui.Graphics.IImage>>();'
