@@ -44,14 +44,12 @@ new = '''    private static string ResolveResourcePath(string root, string resou
         // multiple files with that name exist.
         string fileName = Path.GetFileName(normalized);
         folder = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 5 && folder is not null; depth++, folder = folder.Parent)
+        for (int depth = 0; depth < 2 && folder is not null; depth++, folder = folder.Parent)
         {
             try
             {
-                string[] matches = Directory.EnumerateFiles(folder.FullName, "*", SearchOption.AllDirectories)
-                    .Where(p => Path.GetFileName(p).Equals(fileName, StringComparison.OrdinalIgnoreCase))
-                    .Take(2).ToArray();
-                if (matches.Length == 1) return matches[0];
+                string? uniqueMatch = FindUniqueResourceByName(folder.FullName, fileName);
+                if (uniqueMatch is not null) return uniqueMatch;
             }
             catch (UnauthorizedAccessException) { }
             catch (DirectoryNotFoundException) { }
