@@ -43,6 +43,7 @@ public sealed class LevelSceneRegionCache
         IReadOnlyList<ChunkBlockEntry[]> chunks,Action invalidate,int capacity=48)
     { ArgumentNullException.ThrowIfNull(layout); this.tiles=tiles; this.blocks=blocks; this.chunks=chunks;
       this.invalidate=invalidate; this.capacity=Math.Clamp(capacity,8,256); }
+    public int ChunkPixelSize => chunks.Count > 0 && chunks[0].Length == 256 ? 256 : 128;
     public bool TryGetChunk(int id,out byte[,]? pixels)
     {
         pixels=null; if((uint)id>=(uint)chunks.Count)return false;
@@ -70,11 +71,12 @@ if "ComposeChunk(" not in s:
  s=s.replace("    private static byte[,] ComposePlane",r'''
     public static byte[,] ComposeChunk(int id,byte[,] pixels,IReadOnlyList<BlockPattern> blocks,IReadOnlyList<ChunkBlockEntry[]> chunks)
     {
-        var o=new byte[128,128]; if((uint)id>=(uint)chunks.Count)return o;
+        if((uint)id>=(uint)chunks.Count)return new byte[128,128];
+        var chunk=chunks[id]; int side=chunk.Length==256?16:chunk.Length==64?8:throw new InvalidDataException("Dimensão de chunk não suportada.");
+        var o=new byte[side*16,side*16];
         int cols=pixels.GetLength(0)/8, count=cols*(pixels.GetLength(1)/8); if(cols==0)return o;
-        var chunk=chunks[id]; if(chunk.Length!=64)throw new InvalidDataException("Chunk inválido.");
-        for(int by=0;by<8;by++)for(int bx=0;bx<8;bx++){
-            var e=chunk[by*8+bx]; if(e.Block>=blocks.Count)continue; var b=blocks[e.Block];
+        for(int by=0;by<side;by++)for(int bx=0;bx<side;bx++){
+            var e=chunk[by*side+bx]; if(e.Block>=blocks.Count)continue; var b=blocks[e.Block];
             for(int ty=0;ty<2;ty++)for(int tx=0;tx<2;tx++){
                 var a=b.Get(e.XFlip?1-tx:tx,e.YFlip?1-ty:ty);
                 var t=a with{XFlip=a.XFlip^e.XFlip,YFlip=a.YFlip^e.YFlip}; if(t.Tile>=count)continue;
@@ -160,11 +162,12 @@ if "workspace.RegionCache is { } regionCache" not in s:
     private void DrawRegionPlane(ICanvas canvas,LevelSceneRegionCache cache,ushort[,] plane,uint[] palette,
         float left,float top,float right,float bottom,float zoom,bool transparentZero)
     {
-        int x0=Math.Clamp((int)Math.Floor(left/LayoutCell),0,plane.GetLength(0)),x1=Math.Clamp((int)Math.Ceiling(right/LayoutCell),0,plane.GetLength(0));
-        int y0=Math.Clamp((int)Math.Floor(top/LayoutCell),0,plane.GetLength(1)),y1=Math.Clamp((int)Math.Ceiling(bottom/LayoutCell),0,plane.GetLength(1));
+        float cell=cache.ChunkPixelSize;
+        int x0=Math.Clamp((int)Math.Floor(left/cell),0,plane.GetLength(0)),x1=Math.Clamp((int)Math.Ceiling(right/cell),0,plane.GetLength(0));
+        int y0=Math.Clamp((int)Math.Floor(top/cell),0,plane.GetLength(1)),y1=Math.Clamp((int)Math.Ceiling(bottom/cell),0,plane.GetLength(1));
         for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
             if(!cache.TryGetChunk(plane[x,y],out byte[,]? chunk)||chunk is null)continue;
-            float ox=x*LayoutCell,oy=y*LayoutCell;canvas.SaveState();canvas.Translate(ox,oy);
+            float ox=x*cell,oy=y*cell;canvas.SaveState();canvas.Translate(ox,oy);
             DrawScene(canvas,chunk,palette,left-ox,top-oy,right-ox,bottom-oy,zoom,transparentZero);canvas.RestoreState();
         }
     }
