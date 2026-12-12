@@ -73,8 +73,11 @@ new = '''        bool s1Layout = layoutFormatName.Equals("S1", StringComparison.
         else if (layoutAsset is { Exists: false }) status.Add("Layout não encontrado: " + layoutAsset.Path);
         else if (layoutAsset is not null) status.Add($"Formato de layout '{layoutFormatName}' ainda não é carregado automaticamente.");'''
 if new not in s:
- if s.count(old) != 1: raise SystemExit("Bloco de layout não encontrado.")
- s=s.replace(old,new,1)
+ start = s.find("// Load the real S3K/SKC layout")
+ end = s.find("// S3K object position records", start + 1)
+ if start < 0 or end < 0:
+  raise SystemExit("Limites do bloco de layout não encontrados no MainPage.cs.")
+ s = s[:start] + new + "\\n\\n        " + s[end:]
 
 s=s.replace('''                string blockCompression = level.Settings.GetValueOrDefault("blockcmp")
                     ?? project.Settings.GetValueOrDefault("blockcmp") ?? "Kosinski";''','''                bool isS1Scene = project.GameVersion.Equals("S1", StringComparison.OrdinalIgnoreCase) || project.GameVersion.Equals("SCD", StringComparison.OrdinalIgnoreCase);
