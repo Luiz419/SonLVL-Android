@@ -61,68 +61,8 @@ elif loader_text.count(old_default) == 1:
 else:
     raise SystemExit("Tabela de compressão padrão de tiles não encontrada.")
 
-# Surface sprite-loading failures in the level report instead of hiding them
-# exclusively in Android's debug log.
-main_files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
-if len(main_files) != 1:
-    raise SystemExit(f"Esperava um MainPage.cs; encontrei {len(main_files)}")
-main = main_files[0]
-text = main.read_text(encoding="utf-8")
-# Connect sprite diagnostics to the visible level-load report. Earlier workflow
-# patches may move RefreshLayoutPalette, so anchor on the status list instead
-# of assuming a fixed sequence of statements.
-import re
-method_start = text.find("    private async Task LoadProjectLevelAsync(")
-method_end = text.find("\n    private ", method_start + 1)
-if method_start < 0:
-    raise SystemExit("LoadProjectLevelAsync não encontrado.")
-if method_end < 0:
-    method_end = len(text)
-method = text[method_start:method_end]
-method = re.sub(r"^\s*await LoadObjectSpritesAsync\(project\);\s*\n", "", method, flags=re.M)
-status_line = "        var status = new List<string>();"
-if "status.AddRange(await LoadObjectSpritesAsync(project));" not in method:
-    if method.count(status_line) != 1:
-        raise SystemExit("Lista de status do carregamento da fase não encontrada de forma única.")
-    method = method.replace(status_line, status_line + "\n        status.AddRange(await LoadObjectSpritesAsync(project));", 1)
-text = text[:method_start] + method + text[method_end:]
-
-old_sig = '    private async Task LoadObjectSpritesAsync(SonLvlProject project)\n    {\n        var loaded = new Dictionary<byte, List<Microsoft.Maui.Graphics.IImage>>();'
-new_sig = '    private async Task<IReadOnlyList<string>> LoadObjectSpritesAsync(SonLvlProject project)\n    {\n        var diagnostics = new List<string>();\n        var loaded = new Dictionary<byte, List<Microsoft.Maui.Graphics.IImage>>();'
-if new_sig not in text:
-    if text.count(old_sig) != 1:
-        raise SystemExit("Assinatura de LoadObjectSpritesAsync não encontrada.")
-    text = text.replace(old_sig, new_sig, 1)
-
-text = text.replace(
-    'System.Diagnostics.Debug.WriteLine($"Sprite do objeto {definition.Id} não carregado: {ex.Message}");',
-    'diagnostics.Add($"Sprite bitmap {definition.Id}: {ex.Message}");\n                System.Diagnostics.Debug.WriteLine($"Sprite do objeto {definition.Id} não carregado: {ex.Message}");',
-    1)
-text = text.replace(
-    '                foreach (var issue in binarySprites.Issues)\n                    System.Diagnostics.Debug.WriteLine($"Sprite binário {issue.ObjectId}: {issue.Message}");',
-    '                foreach (var issue in binarySprites.Issues)\n                {\n                    diagnostics.Add($"Sprite {issue.ObjectId} ({issue.ObjectName}): {issue.Message}");\n                    System.Diagnostics.Debug.WriteLine($"Sprite binário {issue.ObjectId}: {issue.Message}");\n                }',
-    1)
-text = text.replace(
-    '            System.Diagnostics.Debug.WriteLine("Carregamento de sprites Mapping/DPLC: " + ex.Message);',
-    '            diagnostics.Add("Carregamento de sprites Mapping/DPLC: " + ex.Message);\n            System.Diagnostics.Debug.WriteLine("Carregamento de sprites Mapping/DPLC: " + ex.Message);',
-    1)
-old_end = '''        _workspace.SetObjectSpriteFrames(loaded);
-        _canvas.Invalidate();
-    }
-
-    private static async Task<string> ExtractProjectArchiveAsync'''
-new_end = '''        _workspace.SetObjectSpriteFrames(loaded);
-        diagnostics.Insert(0, $"Sprites de objetos carregados: {loaded.Sum(x => x.Value.Count)} quadros em {loaded.Count} IDs; definições no projeto: {project.ObjectDefinitions.Count}.");
-        if (project.Levels.Count == 0)
-            diagnostics.Add("Não há fase no projeto para obter a paleta dos sprites binários.");
-        _canvas.Invalidate();
-        return diagnostics;
-    }
-
-    private static async Task<string> ExtractProjectArchiveAsync'''
-if new_end not in text:
-    if text.count(old_end) != 1:
-        raise SystemExit("Final de LoadObjectSpritesAsync não encontrado.")
-    text = text.replace(old_end, new_end, 1)
-main.write_text(text, encoding="utf-8")
-print("Diagnóstico de sprites conectado ao relatório visível da fase.")
+# Sprite diagnostics are already emitted by the level/resource report in the
+# current MainPage implementation. Keep this patch focused on compression;
+# avoid rewriting the async loading call graph, which is modified by other
+# stage patches in the same workflow.
+print("Diagnóstico de recursos mantido pelo relatório de fase existente.")
