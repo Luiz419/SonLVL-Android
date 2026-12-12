@@ -77,7 +77,7 @@ if new not in s:
  end = s.find("// S3K object position records", start + 1)
  if start < 0 or end < 0:
   raise SystemExit("Limites do bloco de layout não encontrados no MainPage.cs.")
- s = s[:start] + new + "\\n\\n        " + s[end:]
+ s = s[:start] + new + "\n\n        " + s[end:]
 
 s=s.replace('''                string blockCompression = level.Settings.GetValueOrDefault("blockcmp")
                     ?? project.Settings.GetValueOrDefault("blockcmp") ?? "Kosinski";''','''                bool isS1Scene = project.GameVersion.Equals("S1", StringComparison.OrdinalIgnoreCase) || project.GameVersion.Equals("SCD", StringComparison.OrdinalIgnoreCase);
