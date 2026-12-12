@@ -162,19 +162,25 @@ if "workspace.RegionCache is { } regionCache" not in s:
     private void DrawRegionPlane(ICanvas canvas,LevelSceneRegionCache cache,ushort[,] plane,uint[] palette,
         float left,float top,float right,float bottom,float zoom,bool transparentZero)
     {
-        float cell=cache.ChunkPixelSize;
-        int x0=Math.Clamp((int)Math.Floor(left/cell),0,plane.GetLength(0)),x1=Math.Clamp((int)Math.Ceiling(right/cell),0,plane.GetLength(0));
-        int y0=Math.Clamp((int)Math.Floor(top/cell),0,plane.GetLength(1)),y1=Math.Clamp((int)Math.Ceiling(bottom/cell),0,plane.GetLength(1));
+        // Layout cells are always 24 world units; chunk dimensions affect pixel scale only.
+        float worldCell = LayoutCell;
+        float pixelScale = worldCell / cache.ChunkPixelSize;
+        int x0=Math.Clamp((int)Math.Floor(left/worldCell),0,plane.GetLength(0)),x1=Math.Clamp((int)Math.Ceiling(right/worldCell),0,plane.GetLength(0));
+        int y0=Math.Clamp((int)Math.Floor(top/worldCell),0,plane.GetLength(1)),y1=Math.Clamp((int)Math.Ceiling(bottom/worldCell),0,plane.GetLength(1));
         for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
             if(!cache.TryGetChunk(plane[x,y],out byte[,]? chunk)||chunk is null)continue;
-            float ox=x*cell,oy=y*cell;canvas.SaveState();canvas.Translate(ox,oy);
-            DrawScene(canvas,chunk,palette,left-ox,top-oy,right-ox,bottom-oy,zoom,transparentZero);canvas.RestoreState();
+            float ox=x*worldCell,oy=y*worldCell;canvas.SaveState();canvas.Translate(ox,oy);
+            DrawScene(canvas,chunk,palette,left-ox,top-oy,right-ox,bottom-oy,zoom,transparentZero,pixelScale);canvas.RestoreState();
         }
     }
 
 '''
  s=s.replace('    private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette,',method+'    private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette,',1)
-p.write_text(s)
+ s=s.replace('    private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette,',method+'    private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette,',1)
+ s=s.replace('private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette, float left, float top, float right, float bottom, float zoom, bool transparentZero)',
+     'private void DrawScene(ICanvas canvas, byte[,] pixels, uint[] palette, float left, float top, float right, float bottom, float zoom, bool transparentZero, float pixelScale = LayoutCell / 128f)',1)
+ s=s.replace('        const float scale = LayoutCell / 128f;', '        float scale = pixelScale;',1)
+ p.write_text(s)
 
 p=main; s=p.read_text()
 old='''        bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
