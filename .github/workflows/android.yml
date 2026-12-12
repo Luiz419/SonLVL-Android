@@ -56,6 +56,10 @@ jobs:
           echo "Usando $ZIP"
           mkdir source
           unzip -q "$ZIP" -d source
+      - name: Improve project resource path resolution
+        run: |
+          python3 patches/ApplyResourcePathResolution.py
+
       - name: Upload source for inspection
         uses: actions/upload-artifact@v4
         with:
