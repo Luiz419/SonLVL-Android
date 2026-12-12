@@ -57,6 +57,41 @@ new = '''    private static string ResolveResourcePath(string root, string resou
         return direct;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Dictionary<string, string[]>>> ResourceFileIndexes =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static string? FindUniqueResourceByName(string root, string fileName)
+    {
+        var index = ResourceFileIndexes.GetOrAdd(Path.GetFullPath(root), path =>
+            new Lazy<Dictionary<string, string[]>>(() => BuildResourceFileIndex(path))).Value;
+        return index.TryGetValue(fileName, out string[]? matches) && matches.Length == 1 ? matches[0] : null;
+    }
+
+    private static Dictionary<string, string[]> BuildResourceFileIndex(string root)
+    {
+        var found = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            string current = pending.Pop();
+            try
+            {
+                foreach (string file in Directory.EnumerateFiles(current))
+                {
+                    string name = Path.GetFileName(file);
+                    if (!found.TryGetValue(name, out List<string>? list)) found[name] = list = new List<string>(2);
+                    if (list.Count < 2) list.Add(file);
+                }
+                foreach (string directory in Directory.EnumerateDirectories(current)) pending.Push(directory);
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (IOException) { }
+        }
+        return found.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
+    }
+
     private static string? ResolveSegmentsCaseInsensitive(string root, string relativePath)
     {
         string current = root;
