@@ -259,6 +259,10 @@ jobs:
         run: |
           python3 patches/ApplySpriteLoadingFix.py
 
+      - name: Add sprite support for INI-defined objects
+        run: |
+          python3 patches/ApplyIniSprites.py
+
       - name: Verify C# README string
         run: |
           python3 - <<'PY'
