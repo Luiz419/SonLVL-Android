@@ -38,6 +38,8 @@ new = '''        string layoutFormatName = level.Settings.GetValueOrDefault("lay
             ?? project.GameVersion;
         bool s1Layout = layoutFormatName.Equals("S1", StringComparison.OrdinalIgnoreCase)
             || layoutFormatName.Equals("SCD", StringComparison.OrdinalIgnoreCase);
+        bool s2Layout = layoutFormatName.Equals("S2", StringComparison.OrdinalIgnoreCase)
+            || layoutFormatName.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
         bool s3kLayout = layoutFormatName.Equals("S3K", StringComparison.OrdinalIgnoreCase)
             || layoutFormatName.Equals("SKC", StringComparison.OrdinalIgnoreCase);
         ProjectAssetReference? layoutAsset = level.Assets.FirstOrDefault(a => a.Key.Equals("layout", StringComparison.OrdinalIgnoreCase));
@@ -59,17 +61,18 @@ new = '''        string layoutFormatName = level.Settings.GetValueOrDefault("lay
             }
             catch (Exception ex) { status.Add("Falha no layout Sonic 1: " + ex.Message); }
         }
-        else if (layoutAsset is { Exists: true } && s3kLayout)
+        else if (layoutAsset is { Exists: true } && (s2Layout || s3kLayout))
         {
             try
             {
-                string cmp = level.Settings.GetValueOrDefault("layoutcmp") ?? project.Settings.GetValueOrDefault("layoutcmp") ?? "Uncompressed";
+                string cmp = level.Settings.GetValueOrDefault("layoutcmp") ?? project.Settings.GetValueOrDefault("layoutcmp") ?? (s2Layout ? "Kosinski" : "Uncompressed");
                 byte[] raw = await File.ReadAllBytesAsync(layoutAsset.Path);
                 byte[] data = await Task.Run(() => LevelGraphicsLoader.DecodeResource(raw, cmp, project.GameVersion, layoutAsset.Path));
-                LayoutDocument layout = await Task.Run(() => LayoutCodec.Read(data, LayoutGameFormat.Sonic3KCombined, byteOrder: byteOrder));
-                _workspace.SetLayout(layout, LayoutGameFormat.Sonic3KCombined);
+                LayoutGameFormat format = s2Layout ? LayoutGameFormat.Sonic2Combined : LayoutGameFormat.Sonic3KCombined;
+                LayoutDocument layout = await Task.Run(() => LayoutCodec.Read(data, format, byteOrder: byteOrder));
+                _workspace.SetLayout(layout, format);
                 _workspace.SetLayoutSaveTarget(layoutAsset.Path, byteOrder, cmp);
-                status.Add($"Layout S3K carregado: {layout.Foreground.GetLength(0)}×{layout.Foreground.GetLength(1)} frente, {layout.Background.GetLength(0)}×{layout.Background.GetLength(1)} fundo.");
+                status.Add($"Layout {format} carregado: {layout.Foreground.GetLength(0)}×{layout.Foreground.GetLength(1)} frente, {layout.Background.GetLength(0)}×{layout.Background.GetLength(1)} fundo.");
             }
             catch (Exception ex) { status.Add("Falha no layout: " + ex.Message); }
         }
