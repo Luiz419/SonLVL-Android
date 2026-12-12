@@ -77,7 +77,7 @@ new = '''    private static string ResolveResourcePath(string root, string resou
 
 if new in text:
     print("Resolução robusta de caminhos já aplicada.")
-elif old in text.count(old) == 1:
+elif text.count(old) == 1:
     text = text.replace(old, new, 1)
     path.write_text(text, encoding="utf-8")
     print("Resolução de recursos por caminho case-insensitive e nome único aplicada:", path)
