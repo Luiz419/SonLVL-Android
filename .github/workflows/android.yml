@@ -439,6 +439,10 @@ jobs:
         run: |
           python3 patches/ApplyVisualChunkEditor.py
 
+      - name: Apply Blocks and Chunks undo redo history (v2.3.0)
+        run: |
+          python3 patches/ApplyBlockChunkHistory.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
