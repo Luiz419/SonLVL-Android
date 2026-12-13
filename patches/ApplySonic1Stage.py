@@ -168,6 +168,12 @@ mark='Console.WriteLine("All SonLVL Core regression tests passed.");'
 if mark in t and "Sonic 1 256px chunk decode" not in t:
  t=t.replace(mark,'''var s1chunks = ChunkBlockCodec.ReadChunks(new byte[512], ByteOrder.BigEndian, 16);
 if (s1chunks.Count != 1 || s1chunks[0].Length != 256) throw new Exception("Sonic 1 256px chunk decode");
+var legacyChunks = ChunkBlockCodec.ReadChunks(new byte[128], ByteOrder.BigEndian);
+if (legacyChunks.Count != 1 || legacyChunks[0].Length != 64) throw new Exception("Legacy 128px chunk decode");
+bool rejectedTruncatedChunk = false;
+try { ChunkBlockCodec.ReadChunks(new byte[127], ByteOrder.BigEndian); }
+catch (InvalidDataException) { rejectedTruncatedChunk = true; }
+if (!rejectedTruncatedChunk) throw new Exception("Truncated chunk data must be rejected");
 Console.WriteLine("All SonLVL Core regression tests passed.");''')
  test.write_text(t,encoding="utf-8")
 print("Sonic 1 separate layouts and 256px chunk support applied.")
