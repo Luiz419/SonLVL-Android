@@ -265,7 +265,7 @@ project = one("SonLVL.Mobile.csproj", "SonLVL.Mobile.csproj")
 csproj = project.read_text(encoding="utf-8")
 csproj, vc = re.subn(r"<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>",
                      "<ApplicationDisplayVersion>2.4.0</ApplicationDisplayVersion>", csproj, count=1)
-csproj, ac = re.subn(r"<ApplicationVersion>\\d+</ApplicationVersion>",
+csproj, ac = re.subn(r"<ApplicationVersion>\d+</ApplicationVersion>",
                      "<ApplicationVersion>71</ApplicationVersion>", csproj, count=1)
 if vc != 1 or ac != 1:
     raise SystemExit("Campos de versão Android não encontrados")
