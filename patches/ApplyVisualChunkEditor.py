@@ -18,7 +18,7 @@ button_add = button_anchor + '''        modes.Add(MakeButton("Flip X", () => { T
         modes.Add(MakeButton("Solidez 1", () => { CycleChunkSolidity1(); return Task.CompletedTask; }));
         modes.Add(MakeButton("Solidez 2", () => { CycleChunkSolidity2(); return Task.CompletedTask; }));
 '''
-if "MakeButton(\"Flip X\", ToggleChunkFlipX)" not in main:
+if 'MakeButton("Flip X"' not in main:
     if main.count(button_anchor) != 1:
         raise SystemExit("Botão Editar célula não encontrado de forma única")
     main = main.replace(button_anchor, button_add, 1)
