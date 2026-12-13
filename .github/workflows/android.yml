@@ -431,7 +431,7 @@ jobs:
         run: |
           python3 patches/ApplyChunkBlockBrush.py
 
-      - name: Apply visual block tile editor
+      - name: Apply visual block tile editor (v2.1.0)
         run: |
           python3 patches/ApplyVisualBlockEditor.py
 
