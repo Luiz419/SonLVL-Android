@@ -58,8 +58,8 @@ if "CopySelectedArtTile" not in w:
     {
         if (!TryGetFullSelectedArtTile(out var art, out int ox, out int oy)) return false;
         BeginArtTileStroke();
-        for (int y = 0; y < 8; y++)
-            for (int x = 0; x < 4; x++)
+        for (int y = 0; y < (horizontal ? 8 : 4); y++)
+            for (int x = 0; x < (horizontal ? 4 : 8); x++)
             {
                 int sx = horizontal ? 7 - x : x;
                 int sy = horizontal ? y : 7 - y;
