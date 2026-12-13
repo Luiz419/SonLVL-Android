@@ -447,6 +447,10 @@ jobs:
         run: |
           python3 patches/ApplyBlockChunkTools.py
 
+      - name: Apply block tile clipboard and batch selection (v2.5.0)
+        run: |
+          python3 patches/ApplyBlockTileClipboard.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
