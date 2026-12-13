@@ -178,7 +178,7 @@ csproj = project.read_text(encoding="utf-8")
 import re
 csproj, version_count = re.subn(r"<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>",
     "<ApplicationDisplayVersion>2.2.0</ApplicationDisplayVersion>", csproj, count=1)
-csproj, code_count = re.subn(r"<ApplicationVersion>\\d+</ApplicationVersion>",
+csproj, code_count = re.subn(r"<ApplicationVersion>\d+</ApplicationVersion>",
     "<ApplicationVersion>69</ApplicationVersion>", csproj, count=1)
 if version_count != 1 or code_count != 1:
     raise SystemExit("Campos de versão Android não encontrados")
@@ -205,7 +205,7 @@ Melhoria do editor SonLVL Mobile. Não adiciona compatibilidade de jogo Sonic.
 status = root / "PORT_STATUS.md"
 if status.exists():
     s = status.read_text(encoding="utf-8")
-    s += "\\n\\n## v2.2.0\\n\\n- Grade visual de Chunks com indicadores de bloco, flips X/Y e solidez; atalhos rápidos para alternar flips e percorrer os níveis de solidez.\\n"
+    s += "\n\n## v2.2.0\n\n- Grade visual de Chunks com indicadores de bloco, flips X/Y e solidez; atalhos rápidos para alternar flips e percorrer os níveis de solidez.\n"
     status.write_text(s, encoding="utf-8")
 
 print("Editor visual de Chunks aplicado; versão 2.2.0.")
