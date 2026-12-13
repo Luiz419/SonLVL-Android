@@ -463,6 +463,10 @@ jobs:
         run: |
           python3 patches/ApplyChunkBatchTools.py
 
+      - name: Apply visual 8x8 Tile editor (v2.9.0)
+        run: |
+          python3 patches/ApplyVisualTileEditor.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
