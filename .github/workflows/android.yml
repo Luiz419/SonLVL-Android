@@ -423,6 +423,10 @@ jobs:
         run: |
           python3 patches/ApplyPaletteHistory.py
 
+      - name: Apply real block and chunk previews
+        run: |
+          python3 patches/ApplyBlockChunkPreview.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
