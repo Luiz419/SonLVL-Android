@@ -467,6 +467,10 @@ jobs:
         run: |
           python3 patches/ApplyVisualTileEditor.py
 
+      - name: Apply advanced Tile tools (v3.0.0)
+        run: |
+          python3 patches/ApplyAdvancedTileTools.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
