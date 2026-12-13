@@ -13,7 +13,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
@@ -30,16 +30,11 @@ jobs:
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false   
-      - name: Install .NET 10 isolated
-        run: |
-          mkdir -p "$RUNNER_TEMP/dotnet"
-          curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
-          bash dotnet-install.sh \
-            --channel 10.0 \
-            --install-dir "$RUNNER_TEMP/dotnet"
+      - name: Install .NET 10.0.100
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.100'
 
-          echo "$RUNNER_TEMP/dotnet" >> $GITHUB_PATH
-          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> $GITHUB_ENV
       - name: Install MAUI Android
         timeout-minutes: 20
         env:
