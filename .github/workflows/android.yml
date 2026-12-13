@@ -419,6 +419,10 @@ jobs:
               raise SystemExit("Fixture Mapping esperado não encontrado de forma única.")
           PY
 
+      - name: Apply palette history editor improvements
+        run: |
+          python3 patches/ApplyPaletteHistory.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
