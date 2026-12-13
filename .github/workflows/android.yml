@@ -36,20 +36,34 @@ jobs:
           dotnet-version: '10.0.100'
 
       - name: Install MAUI Android
-        timeout-minutes: 20
+        timeout-minutes: 40
         env:
-          NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: 5
-          NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: 1000
+          NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: 10
+          NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: 5000
+          NUGET_HTTP_RETRY_COUNT: 10
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
           dotnet --info
-          echo "Instalando MAUI Android usando os manifests locais do SDK..."
-          dotnet workload install maui-android \
-            --skip-manifest-update \
-            --disable-parallel \
-            --verbosity minimal
-          dotnet workload list
+          echo "Instalando MAUI Android pelo NuGet.org, sem atualizar manifests..."
+          for attempt in 1 2 3; do
+            echo "Tentativa $attempt de 3"
+            if dotnet workload install maui-android \
+              --skip-manifest-update \
+              --disable-parallel \
+              --source https://api.nuget.org/v3/index.json \
+              --verbosity normal; then
+              echo "MAUI Android instalado com sucesso."
+              dotnet workload list
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "A instalação falhou; aguardando 30 segundos antes de repetir."
+              sleep 30
+            fi
+          done
+          echo "Falha persistente na instalação do MAUI Android após 3 tentativas."
+          exit 1
 
       - name: Extract project
         run: |
