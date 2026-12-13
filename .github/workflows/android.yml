@@ -443,6 +443,10 @@ jobs:
         run: |
           python3 patches/ApplyBlockChunkHistory.py
 
+      - name: Apply Blocks and Chunks editing tools (v2.4.0)
+        run: |
+          python3 patches/ApplyBlockChunkTools.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
