@@ -455,6 +455,10 @@ jobs:
         run: |
           python3 patches/ApplyBatchTileTransforms.py
 
+      - name: Apply visual Block tile reordering (v2.7.0)
+        run: |
+          python3 patches/ApplyVisualBlockTileReorder.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
