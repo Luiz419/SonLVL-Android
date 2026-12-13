@@ -115,7 +115,7 @@ if "SelectArtTileAt(touch.X, touch.Y)" not in m:
     if m.count(anchor) != 1: raise SystemExit("Roteamento de toque da paleta não encontrado")
     m = m.replace(anchor, replacement, 1)
 
-# Add drag painting and end stroke handling.
+# Add drag painting and end stroke handling using the actual DragInteraction block.
 anchor = """            if (_workspace.Mode == EditorMode.Collision)
             {
                 PaintCollisionAt(touch.X, touch.Y);
@@ -138,10 +138,13 @@ replacement = """            if (_workspace.Mode == EditorMode.Collision)
 if "if (_workspace.Mode == EditorMode.Tiles)\n            {\n                if (_workspace.ArtTilePaintEnabled) PaintArtTileAt" not in m:
     if m.count(anchor) != 1: raise SystemExit("DragInteraction anchor não encontrado")
     m = m.replace(anchor, replacement, 1)
-# Ensure stroke closes when pointer interaction ends.
+# Close the active stroke at the end or cancellation of the gesture.
 end_anchor = "        _canvas.EndInteraction += (_, _) =>\n        {\n"
 if end_anchor in m and "EndArtTileStroke" not in m:
     m = m.replace(end_anchor, end_anchor + "            _workspace.EndArtTileStroke();\n", 1)
+cancel_anchor = "        _canvas.CancelInteraction += (_, _) => {"
+if cancel_anchor in m and "EndArtTileStroke" not in m:
+    m = m.replace(cancel_anchor, cancel_anchor + " _workspace.EndArtTileStroke();", 1)
 
 # Insert tile helpers before palette selection helper.
 anchor = "    private void SelectPaletteColorAt(float screenX, float screenY)\n"
