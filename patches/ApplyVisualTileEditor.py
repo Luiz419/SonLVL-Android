@@ -116,19 +116,28 @@ if "SelectArtTileAt(touch.X, touch.Y)" not in m:
     m = m.replace(anchor, replacement, 1)
 
 # Add drag painting and end stroke handling.
-anchor = """            if (_workspace.Mode == EditorMode.Palette)
+anchor = """            if (_workspace.Mode == EditorMode.Collision)
             {
-                SelectPaletteColorAt(touch.X, touch.Y);
+                PaintCollisionAt(touch.X, touch.Y);
                 return;
             }
+            if (_rectangleSelecting)
 """
-if m.count(anchor) >= 1 and "PaintArtTileAt(touch.X, touch.Y);" not in m:
-    m = m.replace(anchor, anchor + """            if (_workspace.Mode == EditorMode.Tiles)
+replacement = """            if (_workspace.Mode == EditorMode.Collision)
+            {
+                PaintCollisionAt(touch.X, touch.Y);
+                return;
+            }
+            if (_workspace.Mode == EditorMode.Tiles)
             {
                 if (_workspace.ArtTilePaintEnabled) PaintArtTileAt(touch.X, touch.Y);
                 return;
             }
-""", 1)
+            if (_rectangleSelecting)
+"""
+if "if (_workspace.Mode == EditorMode.Tiles)\n            {\n                if (_workspace.ArtTilePaintEnabled) PaintArtTileAt" not in m:
+    if m.count(anchor) != 1: raise SystemExit("DragInteraction anchor não encontrado")
+    m = m.replace(anchor, replacement, 1)
 # Ensure stroke closes when pointer interaction ends.
 end_anchor = "        _canvas.EndInteraction += (_, _) =>\n        {\n"
 if end_anchor in m and "EndArtTileStroke" not in m:
