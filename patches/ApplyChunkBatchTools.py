@@ -95,7 +95,7 @@ main_path.write_text(main, encoding="utf-8")
 project = one("SonLVL.Mobile.csproj")
 cs = project.read_text(encoding="utf-8")
 cs, a = re.subn(r"<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>", "<ApplicationDisplayVersion>2.8.0</ApplicationDisplayVersion>", cs, count=1)
-cs, b = re.subn(r"<ApplicationVersion>\\d+</ApplicationVersion>", "<ApplicationVersion>75</ApplicationVersion>", cs, count=1)
+cs, b = re.subn(r"<ApplicationVersion>\d+</ApplicationVersion>", "<ApplicationVersion>75</ApplicationVersion>", cs, count=1)
 if a != 1 or b != 1:
     raise SystemExit("Metadados de versão não encontrados")
 project.write_text(cs, encoding="utf-8")
