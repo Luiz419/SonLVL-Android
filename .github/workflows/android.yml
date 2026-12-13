@@ -14,6 +14,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -40,15 +41,20 @@ jobs:
           echo "$RUNNER_TEMP/dotnet" >> $GITHUB_PATH
           echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> $GITHUB_ENV
       - name: Install MAUI Android
+        timeout-minutes: 20
+        env:
+          NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: 5
+          NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: 1000
         working-directory: ${{ runner.temp }}
         run: |
-          dotnet --version
-          for i in 1 2 3; do
-            dotnet workload install maui-android && exit 0
-            echo "Tentativa $i falhou, repetindo em 20s..."
-            sleep 20
-          done
-          exit 1
+          set -euo pipefail
+          dotnet --info
+          echo "Instalando MAUI Android usando os manifests locais do SDK..."
+          dotnet workload install maui-android \
+            --skip-manifest-update \
+            --disable-parallel \
+            --verbosity minimal
+          dotnet workload list
 
       - name: Extract project
         run: |
