@@ -139,16 +139,26 @@ if "if (_workspace.Mode == EditorMode.Tiles)\n            {\n                if 
     if m.count(anchor) == 1:
         m = m.replace(anchor, replacement, 1)
     else:
-        # Robust fallback: locate the Collision branch inside the DragInteraction handler.
-        pattern = r'(_canvas\\.DragInteraction\\s*\\+=.*?PaintCollisionAt\\(touch\\.X, touch\\.Y\\);\\s*return;\\s*\\}\\s*)(if \\(_rectangleSelecting\\))'
+        # Search only inside the DragInteraction handler; tolerate indentation and line-ending differences.
+        drag_start = m.find("_canvas.DragInteraction")
+        drag_end = m.find("_canvas.EndInteraction", drag_start)
+        if drag_start < 0 or drag_end < 0:
+            raise SystemExit("Handler DragInteraction não encontrado")
+        drag = m[drag_start:drag_end]
+        collision = re.compile(
+            r'(if\s*\(_workspace\.Mode\s*==\s*EditorMode\.Collision\)\s*\{.*?return;\s*\})\s*(if\s*\(_rectangleSelecting\))',
+            re.S
+        )
         tile_branch = """if (_workspace.Mode == EditorMode.Tiles)
             {
                 if (_workspace.ArtTilePaintEnabled) PaintArtTileAt(touch.X, touch.Y);
                 return;
             }
             """
-        m, count = re.subn(pattern, lambda match: match.group(1) + tile_branch + match.group(2), m, count=1, flags=re.S)
-        if count != 1: raise SystemExit("Não foi possível localizar o bloco Collision dentro de DragInteraction")
+        drag, count = collision.subn(lambda match: match.group(1) + "\\n            " + tile_branch + match.group(2), drag, count=1)
+        if count != 1:
+            raise SystemExit("Bloco Collision/rectangle dentro de DragInteraction não encontrado")
+        m = m[:drag_start] + drag + m[drag_end:]
 # Close the active stroke at the end or cancellation of the gesture.
 end_anchor = "        _canvas.EndInteraction += (_, _) =>\n        {\n"
 if end_anchor in m and "EndArtTileStroke" not in m:
