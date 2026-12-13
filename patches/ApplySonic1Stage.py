@@ -49,11 +49,15 @@ new = '''        string layoutFormatName = level.Settings.GetValueOrDefault("lay
             var bg = level.Assets.FirstOrDefault(a => a.Key.Equals("bglayout", StringComparison.OrdinalIgnoreCase));
             try
             {
-                if (fg is null || bg is null || !fg.Exists || !bg.Exists) throw new FileNotFoundException("Sonic 1 exige fglayout e bglayout.");
+                // Alguns INIs Sonic 1 usam "layout" como arquivo de frente e "bglayout" separado.
+                // Use fglayout quando existir; caso contrário, recupere a frente pelo asset "layout".
+                ProjectAssetReference? foregroundAsset = fg is { Exists: true } ? fg : layoutAsset;
+                if (foregroundAsset is null || !foregroundAsset.Exists || bg is null || !bg.Exists)
+                    throw new FileNotFoundException("Layout Sonic 1 exige um arquivo de frente (fglayout ou layout) e bglayout.");
                 string fc = level.Settings.GetValueOrDefault("fglayoutcmp") ?? project.Settings.GetValueOrDefault("fglayoutcmp") ?? level.Settings.GetValueOrDefault("layoutcmp") ?? project.Settings.GetValueOrDefault("layoutcmp") ?? "Uncompressed";
                 string bc = level.Settings.GetValueOrDefault("bglayoutcmp") ?? project.Settings.GetValueOrDefault("bglayoutcmp") ?? level.Settings.GetValueOrDefault("layoutcmp") ?? project.Settings.GetValueOrDefault("layoutcmp") ?? "Uncompressed";
-                byte[] fb = await File.ReadAllBytesAsync(fg.Path), bb = await File.ReadAllBytesAsync(bg.Path);
-                fb = await Task.Run(() => LevelGraphicsLoader.DecodeResource(fb, fc, project.GameVersion, fg.Path));
+                byte[] fb = await File.ReadAllBytesAsync(foregroundAsset.Path), bb = await File.ReadAllBytesAsync(bg.Path);
+                fb = await Task.Run(() => LevelGraphicsLoader.DecodeResource(fb, fc, project.GameVersion, foregroundAsset.Path));
                 bb = await Task.Run(() => LevelGraphicsLoader.DecodeResource(bb, bc, project.GameVersion, bg.Path));
                 LayoutDocument layout = await Task.Run(() => LayoutCodec.Read(fb, LayoutGameFormat.Sonic1Separate, bb));
                 _workspace.SetLayout(layout, LayoutGameFormat.Sonic1Separate);
@@ -87,9 +91,14 @@ if new not in s:
 
 s=s.replace('''                string blockCompression = level.Settings.GetValueOrDefault("blockcmp")
                     ?? project.Settings.GetValueOrDefault("blockcmp") ?? "Kosinski";''','''                bool isS1Scene = project.GameVersion.Equals("S1", StringComparison.OrdinalIgnoreCase) || project.GameVersion.Equals("SCD", StringComparison.OrdinalIgnoreCase);
+                string chunkFormatName = level.Settings.GetValueOrDefault("chunkfmt")
+                    ?? project.Settings.GetValueOrDefault("chunkfmt") ?? project.GameVersion;
+                bool uses256pxChunks = chunkFormatName.Equals("S1", StringComparison.OrdinalIgnoreCase)
+                    || chunkFormatName.Equals("S1_256", StringComparison.OrdinalIgnoreCase)
+                    || chunkFormatName.Equals("S1-256", StringComparison.OrdinalIgnoreCase);
                 string blockCompression = level.Settings.GetValueOrDefault("blockcmp")
                     ?? project.Settings.GetValueOrDefault("blockcmp") ?? (isS1Scene ? "Enigma" : "Kosinski");''',1)
-s=s.replace('ChunkBlockCodec.ReadChunks(chunkBytes.ToArray(), ByteOrder.BigEndian)','ChunkBlockCodec.ReadChunks(chunkBytes.ToArray(), ByteOrder.BigEndian, isS1Scene ? 16 : 8)',1)
+s=s.replace('ChunkBlockCodec.ReadChunks(chunkBytes.ToArray(), ByteOrder.BigEndian)','ChunkBlockCodec.ReadChunks(chunkBytes.ToArray(), ByteOrder.BigEndian, uses256pxChunks ? 16 : 8)',1)
 main.write_text(s, encoding="utf-8")
 
 c=codec.read_text(encoding="utf-8")
