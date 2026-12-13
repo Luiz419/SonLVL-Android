@@ -13,10 +13,10 @@ main_path = one("MainPage.cs", "MainPage.cs")
 main = main_path.read_text(encoding="utf-8")
 
 button_anchor = '        modes.Add(MakeButton("Editar célula", EditSelectedData));\n'
-button_add = button_anchor + '''        modes.Add(MakeButton("Flip X", ToggleChunkFlipX));
-        modes.Add(MakeButton("Flip Y", ToggleChunkFlipY));
-        modes.Add(MakeButton("Solidez 1", CycleChunkSolidity1));
-        modes.Add(MakeButton("Solidez 2", CycleChunkSolidity2));
+button_add = button_anchor + '''        modes.Add(MakeButton("Flip X", () => { ToggleChunkFlipX(); return Task.CompletedTask; }));
+        modes.Add(MakeButton("Flip Y", () => { ToggleChunkFlipY(); return Task.CompletedTask; }));
+        modes.Add(MakeButton("Solidez 1", () => { CycleChunkSolidity1(); return Task.CompletedTask; }));
+        modes.Add(MakeButton("Solidez 2", () => { CycleChunkSolidity2(); return Task.CompletedTask; }));
 '''
 if "MakeButton(\"Flip X\", ToggleChunkFlipX)" not in main:
     if main.count(button_anchor) != 1:
@@ -168,6 +168,13 @@ new_method = '''    private void DrawChunkCatalog(ICanvas canvas, float left, fl
 '''
 drawable = drawable[:start] + new_method + drawable[end:]
 drawable_path.write_text(drawable, encoding="utf-8")
+
+# Keep the preview helpers in the drawable itself, after the 8x8 grid renderer.
+if "private void DrawTilePreview(" not in drawable:
+    if drawable.count("    private static Color TileColor(ushort id)\n") != 1:
+        raise SystemExit("Ponto de inserção dos helpers de preview não encontrado")
+    drawable = drawable.replace("    private static Color TileColor(ushort id)\n", "    private void DrawBlockPreview(ICanvas canvas, byte[,] art, uint[] palette, BlockPattern block,\n        float x, float y, float size, bool flipX, bool flipY)\n    {\n        float half = size / 2f;\n        for (int py = 0; py < 2; py++)\n        for (int px = 0; px < 2; px++)\n        {\n            TilePattern tile = block.Get(flipX ? 1 - px : px, flipY ? 1 - py : py);\n            tile = tile with { XFlip = tile.XFlip ^ flipX, YFlip = tile.YFlip ^ flipY };\n            DrawTilePreview(canvas, art, palette, tile, x + px * half, y + py * half, half);\n        }\n    }\n\n    private void DrawTilePreview(ICanvas canvas, byte[,] art, uint[] palette, TilePattern tile,\n        float x, float y, float size)\n    {\n        const int tileSize = 8;\n        int tilesPerRow = art.GetLength(0) / tileSize;\n        int tileCount = tilesPerRow * (art.GetLength(1) / tileSize);\n        if (tilesPerRow <= 0 || tile.Tile >= tileCount)\n        {\n            canvas.FillColor = TileColor(tile.Tile);\n            canvas.FillRectangle(x, y, size, size);\n            return;\n        }\n        int tileX = (tile.Tile % tilesPerRow) * tileSize;\n        int tileY = (tile.Tile / tilesPerRow) * tileSize;\n        float pixelSize = size / tileSize;\n        Color[] colors = GetPaletteColors(palette);\n        for (int py = 0; py < tileSize; py++)\n        for (int px = 0; px < tileSize; px++)\n        {\n            int sx = tileX + (tile.XFlip ? tileSize - 1 - px : px);\n            int sy = tileY + (tile.YFlip ? tileSize - 1 - py : py);\n            byte pixel = (byte)(art[sx, sy] & 0x0F);\n            if (pixel == 0) continue;\n            int ci = (tile.Palette * 16 + pixel) % colors.Length;\n            canvas.FillColor = colors[ci];\n            canvas.FillRectangle(x + px * pixelSize, y + py * pixelSize, pixelSize + 0.05f, pixelSize + 0.05f);\n        }\n    }\n\n" + "    private static Color TileColor(ushort id)\n", 1)
+    drawable_path.write_text(drawable, encoding="utf-8")
 
 # Incremento de versão após os patches 1.9–2.1.
 projects = list(root.rglob("SonLVL.Mobile.csproj"))
