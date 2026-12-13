@@ -459,6 +459,10 @@ jobs:
         run: |
           python3 patches/ApplyVisualBlockTileReorder.py
 
+      - name: Apply Chunk batch editing tools (v2.8.0)
+        run: |
+          python3 patches/ApplyChunkBatchTools.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
