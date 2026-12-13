@@ -123,7 +123,7 @@ if 'MakeButton("Seleção múltipla de Tiles"' not in m:
         raise SystemExit("Âncora dos botões avançados de Tiles não encontrada")
     m = m.replace(button_anchor, buttons, 1)
 
-old = "        _workspace.SelectArtTile(index);\n        _modeLabel.Text = $"Tile {index:X3} • posição {(int)x % 8},{(int)y % 8} • 8×8 pixels.";\n"
+old = """        _workspace.SelectArtTile(index);\n        _modeLabel.Text = $"Tile {index:X3} • posição {(int)x % 8},{(int)y % 8} • 8×8 pixels.";\n"""
 new = """        _workspace.SelectOrToggleArtTile(index);
         _modeLabel.Text = _workspace.ArtTileMultiSelectEnabled
             ? $"Seleção múltipla: {_workspace.SelectedArtTileIndices.Count} Tiles."
