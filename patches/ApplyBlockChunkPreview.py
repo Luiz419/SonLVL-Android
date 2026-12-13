@@ -48,7 +48,7 @@ if "DrawBlockPreview(canvas, art, workspace.ArtPalette" not in text:
         raise SystemExit("Renderização antiga das células de chunk não encontrada")
     text = text.replace(old_chunk, new_chunk, 1)
 
-marker = "    private void DrawTilePreview(ICanvas canvas, byte[,] art, uint[] palette, TilePattern tile,\n"
+marker = "    private static Color TileColor(ushort id)\n"
 helpers = """    private void DrawBlockPreview(ICanvas canvas, byte[,] art, uint[] palette, BlockPattern block,
         float x, float y, float size, bool flipX, bool flipY)
     {
