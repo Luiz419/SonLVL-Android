@@ -41,13 +41,24 @@ jobs:
           echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> $GITHUB_ENV
       - name: Install MAUI Android
         working-directory: ${{ runner.temp }}
+        env:
+          NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: 5
+          NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: 2000
         run: |
           dotnet --version
-          for i in 1 2 3; do
-            dotnet workload install maui-android && exit 0
-            echo "Tentativa $i falhou, repetindo em 20s..."
-            sleep 20
+          # Use os manifests que acompanham o SDK instalado, evitando buscar
+          # manifests novos durante a instalação do workload.
+          for i in 1 2 3 4; do
+            echo "Instalando MAUI Android (tentativa $i/4)..."
+            if dotnet workload install maui-android --skip-manifest-update; then
+              dotnet workload list
+              exit 0
+            fi
+            delay=$((i * 30))
+            echo "Tentativa $i falhou; nova tentativa em ${delay}s."
+            sleep "$delay"
           done
+          echo "Falha persistente ao instalar o workload MAUI Android."
           exit 1
 
       - name: Extract project
