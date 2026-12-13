@@ -155,7 +155,7 @@ if "if (_workspace.Mode == EditorMode.Tiles)\n            {\n                if 
                 return;
             }
             """
-        drag, count = collision.subn(lambda match: match.group(1) + "\\n            " + tile_branch + match.group(2), drag, count=1)
+        drag, count = collision.subn(lambda match: match.group(1) + "\n            " + tile_branch + match.group(2), drag, count=1)
         if count != 1:
             raise SystemExit("Bloco Collision/rectangle dentro de DragInteraction não encontrado")
         m = m[:drag_start] + drag + m[drag_end:]
