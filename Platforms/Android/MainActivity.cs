@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Microsoft.Maui;
 
@@ -12,4 +13,10 @@ namespace SonLVL.Mobile;
               | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode == FolderImporter.RequestCode)
+            FolderImporter.Complete(resultCode == Result.Ok ? data?.Data : null);
+    }
 }
