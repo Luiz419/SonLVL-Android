@@ -439,6 +439,7 @@ jobs:
           python3 patches/ApplyProjectFolder.py
           python3 patches/ApplySpriteReport.py
           python3 patches/ApplySpriteFix.py
+          python3 patches/ApplyLevelArt.py
 
       - name: Run SonLVL Core regression tests
         run: |
