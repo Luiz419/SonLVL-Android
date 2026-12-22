@@ -437,6 +437,7 @@ jobs:
       - name: Load whole project folder when opening an INI
         run: |
           python3 patches/ApplyProjectFolder.py
+          python3 patches/ApplySpriteReport.py
 
       - name: Run SonLVL Core regression tests
         run: |
