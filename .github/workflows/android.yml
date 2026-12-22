@@ -434,6 +434,10 @@ jobs:
               raise SystemExit("Fixture Mapping esperado não encontrado de forma única.")
           PY
 
+      - name: Load whole project folder when opening an INI
+        run: |
+          python3 patches/ApplyProjectFolder.py
+
       - name: Run SonLVL Core regression tests
         run: |
           TEST_PROJECT=$(find source -path '*/SonLVL.Core.Tests/*.csproj' -print -quit)
