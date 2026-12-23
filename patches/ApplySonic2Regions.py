@@ -211,11 +211,18 @@ s=s.replace('''            try { ringMarkers.AddRange(LevelMarkerCodec.ReadSonic
                     ringMarkers.AddRange(Sonic2RingCodec.ExpandMarkers(Sonic2RingCodec.ReadGroups(rb,byteOrder)));
                 else ringMarkers.AddRange(LevelMarkerCodec.ReadSonic3K(rb,byteOrder));
             }''',1)
-old='''                    byte[,] composed = LevelSceneComposer.ComposeForeground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
+old_integral = """                    byte[,] composed = LevelSceneComposer.ComposeForeground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
                     byte[,] background = LevelSceneComposer.ComposeBackground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
-                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks, Foreground: composed, Background: background);'''
-if old not in s and "SetRegionCache(new LevelSceneRegionCache" not in s: raise SystemExit("Composição integral não encontrada")
-s=s.replace(old,'                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);',1)
+                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks, Foreground: composed, Background: background);"""
+old_fast = """                    byte[,] composed = LevelSceneComposerFast.ComposeForeground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
+                    byte[,] background = LevelSceneComposerFast.ComposeBackground(sceneLayout, loadedGraphics.Pixels, blocks, chunks);
+                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks, Foreground: composed, Background: background);"""
+if old_integral not in s and old_fast not in s and "SetRegionCache(new LevelSceneRegionCache" not in s:
+    raise SystemExit("Composição integral não encontrada")
+if old_integral in s:
+    s = s.replace(old_integral, "                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);", 1)
+elif old_fast in s:
+    s = s.replace(old_fast, "                    return (BlockCount: blocks.Count, ChunkCount: chunks.Count, Blocks: blocks, Chunks: chunks);", 1)
 # Preserve save-target configuration and replace only the original scene assignment.
 old_scene_assignment = "_workspace.SetScenes(sceneData.Foreground, sceneData.Background);"
 new_scene_assignment = """_workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,
