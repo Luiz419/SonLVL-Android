@@ -330,26 +330,30 @@ jobs:
           PROJECT_DIR="$(dirname "$PROJECT")"
           ICON_DIR="$PROJECT_DIR/Resources/AppIcon"
           mkdir -p "$ICON_DIR"
-          rsvg-convert -w 512 -h 512 assets/appicon.svg -o "$ICON_DIR/appicon.png"
+          cp assets/appicon.png "$ICON_DIR/appicon.png"
+          cp assets/appicon_fg.png "$ICON_DIR/appicon_fg.png"
+          cp assets/appicon_mono.png "$ICON_DIR/appicon_mono.png"
           python3 - <<'PY'
           from pathlib import Path
           import os, re
           project = Path(os.environ["PROJECT"])
-          icon = project.parent / "Resources" / "AppIcon" / "appicon.png"
-          raw = icon.read_bytes()
-          if not raw.startswith(bytes([137,80,78,71,13,10,26,10])) or b"IEND" not in raw[-16:]:
-              raise SystemExit("PNG convertido do ícone inválido")
+          for name in ("appicon.png", "appicon_fg.png", "appicon_mono.png"):
+              raw = (project.parent / "Resources" / "AppIcon" / name).read_bytes()
+              if not raw.startswith(bytes([137,80,78,71,13,10,26,10])) or b"IEND" not in raw[-16:]:
+                  raise SystemExit(f"PNG inválido: {name}")
           csproj = project.read_text(encoding="utf-8")
           csproj = re.sub(r'<MauiIcon\b[^>]*/>', '', csproj)
           addition = '''
             <ItemGroup>
-              <MauiIcon Include="Resources/AppIcon/appicon.png" />
+              <MauiIcon Include="Resources/AppIcon/appicon.png"
+                        ForegroundFile="Resources/AppIcon/appicon_fg.png"
+                        Color="#000000" />
             </ItemGroup>
           '''
           if "</Project>" not in csproj:
               raise SystemExit("Fechamento Project não encontrado no csproj")
           project.write_text(csproj.replace("</Project>", addition + "\n</Project>"), encoding="utf-8")
-          print(f"Ícone PNG convertido instalado: {icon} ({len(raw)} bytes)")
+          print("Ícone temático instalado (base + foreground + mono)")
           PY
 
       - name: Diagnose MainPage syntax
