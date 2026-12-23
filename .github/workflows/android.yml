@@ -572,6 +572,26 @@ jobs:
           print("Alias explícito IImage aplicado ao PixelCanvasDrawable.")
           PY
 
+      - name: Fix MainPage syntax after patches
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
+          if not files:
+              raise SystemExit("MainPage.cs não encontrado")
+          path = files[0]
+          text = path.read_text(encoding="utf-8")
+          # Fix broken ?? expressions introduced by patches
+          text = text.replace("?? project.Settings.GetValueOrDefault(\"layoutcmp\") ?? (s2Layout ? \"Kosinski\" : \"Uncompressed\");",
+                              "project.Settings.GetValueOrDefault(\"layoutcmp\") ?? \"Uncompressed\";")
+          # Ensure s1Objects/s2Objects exist if referenced
+          if "s1Objects" in text and "bool s1Objects" not in text:
+              text = text.replace("string objectFormat = level.Settings.GetValueOrDefault(\"objectfmt\")",
+                  "string objectFormat = level.Settings.GetValueOrDefault(\"objectfmt\")\n        bool s1Objects = objectFormat.Equals(\"S1\", StringComparison.OrdinalIgnoreCase);\n        bool s2Objects = objectFormat.Equals(\"S2\", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals(\"S2NA\", StringComparison.OrdinalIgnoreCase);", 1)
+          path.write_text(text, encoding="utf-8")
+          print("MainPage syntax fixes applied")
+          PY
+
       - name: Build APK
         run: |
           dotnet build "$PROJECT" \
