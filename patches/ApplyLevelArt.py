@@ -13,6 +13,20 @@ def edit(path, old, new, count=1):
         raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
     path.write_text(text.replace(old, new), encoding="utf-8")
 
+def edit_optional(path, old, new):
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) == 1:
+        path.write_text(text.replace(old, new), encoding="utf-8")
+        return True
+    print(f"  (opcional) {path.name}: trecho '{old[:50]}' encontrado {text.count(old)} vezes — pulado")
+    return False
+
+def _removed(path, old, new, count=1):
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) != count:
+        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
 draw = one("PixelCanvasDrawable.cs")
 cache = one("ChunkBitmapCache.cs")
 work = one("EditorWorkspace.cs")
