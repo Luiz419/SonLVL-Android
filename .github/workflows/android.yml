@@ -581,13 +581,33 @@ jobs:
               raise SystemExit("MainPage.cs não encontrado")
           path = files[0]
           text = path.read_text(encoding="utf-8")
-          # Fix broken ?? expressions introduced by patches
-          text = text.replace("?? project.Settings.GetValueOrDefault(\"layoutcmp\") ?? (s2Layout ? \"Kosinski\" : \"Uncompressed\");",
-                              "project.Settings.GetValueOrDefault(\"layoutcmp\") ?? \"Uncompressed\";")
-          # Ensure s1Objects/s2Objects exist if referenced
-          if "s1Objects" in text and "bool s1Objects" not in text:
-              text = text.replace("string objectFormat = level.Settings.GetValueOrDefault(\"objectfmt\")",
-                  "string objectFormat = level.Settings.GetValueOrDefault(\"objectfmt\")\n        bool s1Objects = objectFormat.Equals(\"S1\", StringComparison.OrdinalIgnoreCase);\n        bool s2Objects = objectFormat.Equals(\"S2\", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals(\"S2NA\", StringComparison.OrdinalIgnoreCase);", 1)
+          # Repara a inserção que quebrou a cadeia ?? de objectFormat.
+          n = "\n"
+          sp = "        "
+          broken = (
+              'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")' + n
+              + sp + 'bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);' + n
+              + sp + 'bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);' + n
+              + '            ?? project.Settings.GetValueOrDefault("objectfmt")' + n
+              + '            ?? project.GameVersion;'
+          )
+          fixed = (
+              'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")' + n
+              + '            ?? project.Settings.GetValueOrDefault("objectfmt")' + n
+              + '            ?? project.GameVersion;' + n
+              + sp + 'bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);' + n
+              + sp + 'bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);'
+          )
+          if broken in text:
+              text = text.replace(broken, fixed, 1)
+              print("Cadeia ?? de objectFormat restaurada")
+          # Repara um ?? removido por engano entre duas chamadas GetValueOrDefault.
+          text = text.replace(
+              'GetValueOrDefault("layoutcmp") project.Settings',
+              'GetValueOrDefault("layoutcmp") ?? project.Settings')
+          text = text.replace(
+              'GetValueOrDefault("objectfmt") project.Settings',
+              'GetValueOrDefault("objectfmt") ?? project.Settings')
           path.write_text(text, encoding="utf-8")
           print("MainPage syntax fixes applied")
           PY
