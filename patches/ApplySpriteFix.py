@@ -172,8 +172,11 @@ edit(codec, "    public static IReadOnlyList<LevelObject> ReadSonic2(",
     }
 
     public static IReadOnlyList<LevelObject> ReadSonic2(''')
+# Ensure s1Objects and s2Objects exist at method scope before any use.
+edit_optional(main, 'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")',
+     'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")\n        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);\n        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);')
 edit_optional(main, 'if (s2Objects || objectFormat.Equals("S3K"',
-     'bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);\n        if (s1Objects || s2Objects || objectFormat.Equals("S3K"')
+     'if (s1Objects || s2Objects || objectFormat.Equals("S3K"')
 edit_optional(main, "(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
      "(s1Objects ? ObjectLayoutCodec.ReadSonic1(objectBytes) : s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))")
 edit(main, "_workspace.SetObjectSaveTarget(objectAssets.Length == 1 ? writableObjectAsset?.Path : null, byteOrder, objectCompression",

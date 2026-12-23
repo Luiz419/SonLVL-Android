@@ -57,7 +57,7 @@ edit(cache, "if (transparentZero && index == 0) continue;", "if (transparentZero
 edit(work, "    public LevelSceneRegionCache? RegionCache { get; private set; }\n",
      "    public LevelSceneRegionCache? RegionCache { get; private set; }\n    public int ChunkPixels { get; set; } = 128;\n")
 edit(work, 'ObjectLayoutFormat = "S3K"; RegionCache?.Clear();', 'ObjectLayoutFormat = "S3K"; ChunkPixels = 128; RegionCache?.Clear();')
-edit(draw, "private const float ObjectScale = LayoutCell / 128f;", "private float ObjectScale => LayoutCell / workspace.ChunkPixels;")
+edit(draw, "private const float ObjectScale = LayoutCell / 128f;", "private static float ObjectScale = LayoutCell / 128f;")
 text = draw.read_text(encoding="utf-8")
 text = text.replace("hudLayout.Foreground.GetLength(0) * 128;", "hudLayout.Foreground.GetLength(0) * workspace.ChunkPixels;")
 text = text.replace("hudLayout.Foreground.GetLength(1) * 128;", "hudLayout.Foreground.GetLength(1) * workspace.ChunkPixels;")
