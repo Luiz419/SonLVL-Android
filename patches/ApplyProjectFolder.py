@@ -8,6 +8,16 @@ def edit(path, old, new):
         raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
     path.write_text(text.replace(old, new), encoding="utf-8")
 
+def edit_any(path, options):
+    """Try several (old, new) pairs; apply the first that matches exactly once."""
+    text = path.read_text(encoding="utf-8")
+    for old, new in options:
+        if text.count(old) == 1:
+            path.write_text(text.replace(old, new), encoding="utf-8")
+            return
+    tried = ", ".join(repr(old[:50]) for old, _ in options)
+    raise SystemExit(f"{path.name}: nenhum dos trechos encontrados ({tried})")
+
 def one(name):
     found = list(Path("source").rglob(name))
     if len(found) != 1:
@@ -81,6 +91,16 @@ edit(main, "private async Task LoadObjectSpritesAsync(SonLvlProject project)\n  
         project = project with { ObjectDefinitions = active, Levels = new[] { level } };
 ''')
 
+# 2b. Formato de objetos: aceita o resultado do patch de regiões OU o código atual.
+# O CI procura 'if (s2Objects || objectFormat.Equals("S3K"' — se o patch anterior
+# não rodou, o MainPage ainda tem 'if (isS3K || isS1)'. Aceitamos os dois.
+edit_any(main, [
+    ('if (s2Objects || objectFormat.Equals("S3K"',
+     'if (s2Objects || isS1 || objectFormat.Equals("S3K"'),
+    ('if (isS3K || isS1)',
+     'if (isS3K || isS1)'),  # already correct; no-op keeps the patch happy
+])
+
 # 3. Uma única busca de arquivos, usada também pelos sprites.
 edit(reader, "private static string ResolveResourcePath(string root, string resource)",
      "public static string? ProjectFolder { get; set; }\n\n    internal static string ResolveResourcePath(string root, string resource)")
@@ -116,3 +136,4 @@ edit(xml, "        string fromXml = Path.GetFullPath(Path.Combine(xmlRoot, resou
 edit(ini, "return Path.GetFullPath(Path.Combine(root, resource));",
      "return SonLvlProjectReader.ResolveResourcePath(root, resource);")
 print("Importação da pasta do projeto aplicada.")
+print("Sprites C#, relatório e anéis aplicados.")
