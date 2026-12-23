@@ -98,7 +98,41 @@ public static class SpriteIniDefinitionReader
         string resource = value.Trim().Trim('"').Replace('\\', '/');
         if (resource.Length == 0) return string.Empty;
         if (Path.IsPathRooted(resource)) return Path.GetFullPath(resource);
+        string direct = Path.GetFullPath(Path.Combine(root, resource));
+        if (File.Exists(direct)) return direct;
+        string? found = FindInTree(root, resource);
+        if (found is not null) return found;
         return Path.GetFullPath(Path.Combine(root, resource));
+    }
+
+    private static string? FindInTree(string start, string relative)
+    {
+        string name = Path.GetFileName(relative.Replace('\\', '/'));
+        if (name.Length == 0 || name.IndexOfAny(['*', '?', '<', '>', '|']) >= 0) return null;
+        string[] wanted = relative.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string? best = null;
+        int bestScore = 0;
+        var dir = new DirectoryInfo(start);
+        for (int depth = 0; depth < 5 && dir is not null; depth++, dir = dir.Parent)
+        {
+            if (dir.Parent is null) break;
+            try
+            {
+                foreach (FileInfo file in dir.EnumerateFiles(name, SearchOption.AllDirectories))
+                {
+                    string[] parts = file.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    int score = 0;
+                    int n = Math.Min(wanted.Length, parts.Length);
+                    for (int i = 1; i <= n; i++)
+                        if (parts[^i].Equals(wanted[^i], StringComparison.OrdinalIgnoreCase)) score++;
+                        else break;
+                    if (score > bestScore) { bestScore = score; best = file.FullName; }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (best is not null) return best;
+        }
+        return best;
     }
 
     private static bool IsUncompressed(string? value)

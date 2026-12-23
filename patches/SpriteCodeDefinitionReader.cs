@@ -22,24 +22,29 @@ public static class SpriteCodeDefinitionReader
         var lists = new Dictionary<string, IniDocument>(StringComparer.OrdinalIgnoreCase);
         foreach (var definition in project.ObjectDefinitions)
         {
-            if (definition.XmlPath is not null || definition.CodePath is null || !definition.CodeExists) continue;
+            if (definition.XmlPath is not null) continue;
+            string? codeFile = definition.CodePath;
+            if (codeFile is null || !File.Exists(codeFile))
+                codeFile = FindInTree(root, codeFile ?? "");
+            if (codeFile is null || !File.Exists(codeFile)) continue;
             try
             {
                 if (!lists.TryGetValue(definition.ObjectListPath, out IniDocument? list))
                     lists[definition.ObjectListPath] = list = IniDocument.Parse(File.ReadAllText(definition.ObjectListPath));
                 string? type = list.Sections.FirstOrDefault(s => s.Name.Equals(definition.Id, StringComparison.OrdinalIgnoreCase))?.Get("codetype");
-                string code = File.ReadAllText(definition.CodePath);
+                string code = File.ReadAllText(codeFile);
                 string body = ClassBody(code, type);
-                if (!TryFindArt(body, root, definition.CodePath, out string artPath, out string compression)
-                    || !TryFindMap(body, root, definition.CodePath, out string mapPath, out int frame, out int palette))
+                if (!TryFindArt(body, root, codeFile, out string artPath, out string compression)
+                    || !TryFindMap(body, root, codeFile, out string mapPath, out int frame, out int palette))
                 {
                     result.Add(new(definition.Id, definition.Name, "cs", Array.Empty<SpriteArtSource>(), null,
                         "objeto em C# sem arte/mapa que dê para ler sem executar o código."));
                     continue;
                 }
                 var source = new SpriteArtSource(artPath, compression, -1, File.Exists(artPath));
-                var mapping = new SpriteMappingSource(mapPath, "ASM", null, null, null, frame, palette,
-                    project.GameVersion, project.GameVersion, File.Exists(mapPath), true);
+                string? dplc = FindDplc(body, root, codeFile);
+                var mapping = new SpriteMappingSource(mapPath, "ASM", dplc, null, null, frame, palette,
+                    project.GameVersion, project.GameVersion, File.Exists(mapPath), dplc is null || File.Exists(dplc));
                 result.Add(new(definition.Id, definition.Name, "cs", new[] { source }, mapping,
                     source.Exists && mapping.Exists ? null : "arte ou mapa citado no C# não foi encontrado."));
             }
@@ -119,13 +124,72 @@ public static class SpriteCodeDefinitionReader
         return false;
     }
 
-    /// <summary>Tries the .cs folder first (Sonic 1) and then the INI folder (Sonic 2 and 3K).</summary>
+    /// <summary>Tries the .cs folder first, then the INI folder, then every folder of the project.</summary>
     private static bool Resolve(string root, string codePath, string relative, out string path)
     {
         string fromCode = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(codePath)!, relative));
         if (File.Exists(fromCode)) { path = fromCode; return true; }
         path = SonLvlProjectReader.ResolveResourcePath(root, relative);
-        return File.Exists(path);
+        if (File.Exists(path)) return true;
+        string? found = FindInTree(root, relative) ?? FindInTree(Path.GetDirectoryName(codePath) ?? root, relative);
+        if (found is null) return false;
+        path = found;
+        return true;
+    }
+
+    private static string? FindDplc(string body, string root, string codePath)
+    {
+        foreach (Match quoted in Quoted.Matches(body))
+        {
+            string value = quoted.Groups[1].Value.Trim();
+            if (!value.EndsWith(".asm", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!value.Contains("dplc", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Resolve(root, codePath, value, out string path)) return path;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The object ID in objGHZ.ini points at GHZ/Bridge.cs, but the art lives in
+    /// another folder (artnem, _maps). Match the file name anywhere in the project.
+    /// </summary>
+    private static readonly Dictionary<string, string?> TreeCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string? FindInTree(string start, string relative)
+    {
+        if (string.IsNullOrWhiteSpace(relative) || string.IsNullOrWhiteSpace(start)) return null;
+        string name = Path.GetFileName(relative.Replace('\\', '/'));
+        if (name.Length == 0 || name.IndexOfAny(['*', '?', '<', '>', '|']) >= 0) return null;
+        string cacheKey = start + "|" + relative.Replace('\\', '/');
+        if (TreeCache.TryGetValue(cacheKey, out string? cached)) return cached;
+        string[] wanted = relative.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string? best = null;
+        int bestScore = 0;
+        var dir = new DirectoryInfo(start);
+        for (int depth = 0; depth < 5 && dir is not null; depth++, dir = dir.Parent)
+        {
+            if (dir.Parent is null) break;
+            IEnumerable<FileInfo> files;
+            try { files = dir.EnumerateFiles(name, SearchOption.AllDirectories); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+            foreach (FileInfo file in files)
+            {
+                string[] parts = file.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                int score = 0;
+                int n = Math.Min(wanted.Length, parts.Length);
+                for (int i = 1; i <= n; i++)
+                    if (parts[^i].Equals(wanted[^i], StringComparison.OrdinalIgnoreCase)) score++;
+                    else break;
+                if (score > bestScore) { bestScore = score; best = file.FullName; }
+            }
+            if (best is not null)
+            {
+                TreeCache[cacheKey] = best;
+                return best;
+            }
+        }
+        TreeCache[cacheKey] = best;
+        return best;
     }
 
     private static string CompressionOf(string path)
