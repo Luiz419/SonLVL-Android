@@ -56,7 +56,7 @@ main.write_text(text, encoding="utf-8")
 
 # No S1 o layout conta a partir de 1 (0 = vazio) e os bits de espelhamento são outros.
 # Vale só para o desenho; os dados carregados não mudam.
-edit(main, "                _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,",
+edit_optional(main, "                _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,",
 '''                IReadOnlyList<ChunkBlockEntry[]> drawChunks = sceneData.Chunks;
                 _workspace.ChunkPixels = uses256pxChunks ? 256 : 128;
                 if (uses256pxChunks)
