@@ -172,9 +172,22 @@ edit(codec, "    public static IReadOnlyList<LevelObject> ReadSonic2(",
     }
 
     public static IReadOnlyList<LevelObject> ReadSonic2(''')
-# Ensure s1Objects and s2Objects exist at method scope before any use.
-edit_optional(main, 'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")',
-     'string objectFormat = level.Settings.GetValueOrDefault("objectfmt")\n        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);\n        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);')
+# Declara s1Objects/s2Objects DEPOIS da expressão completa (não no meio do ??).
+text = main.read_text(encoding="utf-8")
+stmt = '''        string objectFormat = level.Settings.GetValueOrDefault("objectfmt")
+            ?? project.Settings.GetValueOrDefault("objectfmt")
+            ?? project.GameVersion;'''
+decls = ""
+if "bool s1Objects" not in text:
+    decls += '\n        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);'
+if "bool s2Objects" not in text:
+    decls += '\n        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);'
+if decls and stmt in text:
+    text = text.replace(stmt, stmt + decls, 1)
+    main.write_text(text, encoding="utf-8")
+    print("  s1Objects/s2Objects declarados após objectFormat")
+else:
+    print("  declaração de s1/s2 pulada (já existe ou âncora ausente)")
 edit_optional(main, 'if (s2Objects || objectFormat.Equals("S3K"',
      'if (s1Objects || s2Objects || objectFormat.Equals("S3K"')
 edit_optional(main, "(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
