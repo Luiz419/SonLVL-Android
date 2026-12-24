@@ -350,4 +350,14 @@ if changed:
 else:
     print("  MainPage.cs: fechamento do método já estava correto")
 
+# O quadro 8x8 em (0,0) é completado até 16x16 para a origem ficar no centro.
+# O teste antigo pedia largura 8 e por isso falhava depois desse ajuste.
+tests = [p for p in Path("source").rglob("Program.cs") if "SonLVL.Core.Tests" in p.as_posix()]
+if len(tests) == 1:
+    edit(tests[0],
+         'if (loadedSprites.Sprites.Count != 2 || loadedSprites.Sprites[0].Bitmap.Width != 8 || loadedSprites.Sprites[0].ImageId != "idle" || loadedSprites.Sprites[1].ImageId != "walk")',
+         'if (loadedSprites.Sprites.Count != 2 || loadedSprites.Sprites[0].Bitmap.Width != 16 || loadedSprites.Sprites[0].ImageId != "idle" || loadedSprites.Sprites[1].ImageId != "walk")')
+else:
+    print(f"  AVISO Program.cs de testes: encontrei {len(tests)}")
+
 print("Ajustes finais do editor aplicados.")
