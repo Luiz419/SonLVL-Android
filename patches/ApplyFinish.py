@@ -391,6 +391,17 @@ if not list(Path("source").rglob("HudAssets.cs")):
 else:
     print("  HudAssets.cs: já existe")
 
+for hud in Path("source").rglob("HudAssets.cs"):
+    hud_text = hud.read_text(encoding="utf-8")
+    alias = "using IImage = Microsoft.Maui.Graphics.IImage;\n"
+    if alias in hud_text:
+        print("  HudAssets.cs: IImage já desambiguado")
+    else:
+        needle = "using Microsoft.Maui.Graphics;\n"
+        hud_text = hud_text.replace(needle, needle + alias, 1) if needle in hud_text else alias + hud_text
+        hud.write_text(hud_text, encoding="utf-8")
+        print("  HudAssets.cs: IImage desambiguado")
+
 old_hud = "\n".join([
     "    private void DrawHud(ICanvas canvas, float left, float top)",
     "    {",
@@ -450,7 +461,7 @@ edit(main, "    private SonLvlProject? _loadedProject;", "\n".join([
     "    private SonLvlProject? _loadedProject;",
     "    private Grid? _loadOverlay;",
     "    private Image? _loadAnimImage;",
-    "    private Microsoft.Maui.Dispatch.IDispatcherTimer? _loadTimer;",
+    "    private Microsoft.Maui.Dispatching.IDispatcherTimer? _loadTimer;",
     "    private bool _loadTimerHooked;",
     "    private int _loadStep;",
     "    private int _loadHold;",
@@ -690,7 +701,7 @@ edit(draw, old_catalog, new_catalog)
 
 # PlatformImage lives in Microsoft.Maui.Graphics.Platform.
 edit(draw, "using Microsoft.Maui.Graphics;\nusing SonLVL.Core.Formats;",
-     "using Microsoft.Maui.Graphics;\nusing Microsoft.Maui.Graphics.Platform;\nusing SonLVL.Core.Formats;\nusing SonLVL.Core.Sprites;")
+     "using Microsoft.Maui.Graphics;\nusing Microsoft.Maui.Graphics.Platform;\nusing IImage = Microsoft.Maui.Graphics.IImage;\nusing SonLVL.Core.Formats;\nusing SonLVL.Core.Sprites;")
 
 old_block = '''            BlockPattern b = workspace.Blocks[i];
             TilePattern[] t = { b.TopLeft, b.TopRight, b.BottomLeft, b.BottomRight };
