@@ -553,6 +553,7 @@ jobs:
           python3 patches/ApplyCoresAneis.py
           python3 patches/ApplyToqueTelaCheia.py
           python3 patches/ApplyAneisSonic.py
+          python3 patches/ApplyTela.py
 
       - name: Build APK
         run: |
