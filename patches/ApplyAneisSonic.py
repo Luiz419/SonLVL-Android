@@ -10,6 +10,9 @@ def rep(old, new):
         raise SystemExit('trecho nao encontrado: ' + old)
     s = s.replace(old, new)
 
+# só o início da fase (os outros são das demos dos créditos)
+rep('"startpositions", StringComparison.OrdinalIgnoreCase)))', '"startpositions", StringComparison.OrdinalIgnoreCase)).Take(1))')
+
 rep('RingArt.Load(project.ConfigPath);', 'RingArt.Load(project.ConfigPath);\n        _markerLevel = level; _held = null;')
 rep('modes.Add(MakeButton("Balde", ToggleLayoutFill));',
     'modes.Add(MakeButton("Balde", ToggleLayoutFill));\n        modes.Add(MakeButton("Sonic/Anéis", CycleMarkerTool));')
