@@ -71,7 +71,9 @@ edit(loader, '''            if (!asset.Exists) continue;
             if (source < 0 || destination < 0 || count < 0 || source + count > colorCount || destination + count > colors.Length)
                 continue;''')
 
-edit(loader, "    public static GenesisCompression ParseCompression(string value)",
+# v2.7 já declara esses métodos. Inserir de novo quebra a compilação.
+if "FindNamedFile(" not in loader.read_text(encoding="utf-8"):
+    edit(loader, "    public static GenesisCompression ParseCompression(string value)",
 '''    private static bool ParsePaletteNumber(string text, out int value)
     {
         text = text.Trim();
@@ -100,6 +102,8 @@ edit(loader, "    public static GenesisCompression ParseCompression(string value
     }
 
     public static GenesisCompression ParseCompression(string value)''')
+else:
+    print("  LevelGraphicsLoader.cs: busca de paleta já existe")
 
 # Sonic (seção [Sonic], sem ID numérico) vira o sprite da posição inicial.
 edit(renderer,

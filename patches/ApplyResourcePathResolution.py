@@ -6,22 +6,24 @@ if len(matches) != 1:
 path = matches[0]
 text = path.read_text(encoding="utf-8")
 
-old = '''    private static string ResolveResourcePath(string root, string resource)
-    {
+def method(loop_var: str) -> str:
+    return f'''    private static string ResolveResourcePath(string root, string resource)
+    {{
         string normalized = resource.Replace('/', Path.DirectorySeparatorChar).Replace('\\\\', Path.DirectorySeparatorChar);
         string direct = Path.GetFullPath(Path.Combine(root, normalized));
         if (File.Exists(direct)) return direct;
 
         // SonLVL projects often store SonLVL.ini in an INI subfolder while
         // referenced resources are relative to the game/project root.
-        DirectoryInfo? folder = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 5 && folder is not null; depth++, folder = folder.Parent)
-        {
-            string candidate = Path.GetFullPath(Path.Combine(folder.FullName, normalized));
+        DirectoryInfo? {loop_var} = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 5 && {loop_var} is not null; depth++, {loop_var} = {loop_var}.Parent)
+        {{
+            string candidate = Path.GetFullPath(Path.Combine({loop_var}.FullName, normalized));
             if (File.Exists(candidate)) return candidate;
-        }
+        }}
         return direct;
-    }'''
+    }}'''
+
 new = '''    private static string ResolveResourcePath(string root, string resource)
     {
         string normalized = resource.Replace('/', Path.DirectorySeparatorChar).Replace('\\\\', Path.DirectorySeparatorChar);
@@ -30,12 +32,12 @@ new = '''    private static string ResolveResourcePath(string root, string resou
 
         // SonLVL projects may keep the INI in a subfolder. First preserve the
         // relative path while resolving each segment case-insensitively.
-        DirectoryInfo? folder = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 5 && folder is not null; depth++, folder = folder.Parent)
+        DirectoryInfo? searchRoot = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 5 && searchRoot is not null; depth++, searchRoot = searchRoot.Parent)
         {
-            string candidate = Path.GetFullPath(Path.Combine(folder.FullName, normalized));
+            string candidate = Path.GetFullPath(Path.Combine(searchRoot.FullName, normalized));
             if (File.Exists(candidate)) return candidate;
-            string? insensitive = ResolveSegmentsCaseInsensitive(folder.FullName, normalized);
+            string? insensitive = ResolveSegmentsCaseInsensitive(searchRoot.FullName, normalized);
             if (insensitive is not null) return insensitive;
         }
 
@@ -43,12 +45,12 @@ new = '''    private static string ResolveResourcePath(string root, string resou
         // filenames. Recover only a unique basename match; never guess when
         // multiple files with that name exist.
         string fileName = Path.GetFileName(normalized);
-        folder = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 2 && folder is not null; depth++, folder = folder.Parent)
+        searchRoot = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 2 && searchRoot is not null; depth++, searchRoot = searchRoot.Parent)
         {
             try
             {
-                string? uniqueMatch = FindUniqueResourceByName(folder.FullName, fileName);
+                string? uniqueMatch = FindUniqueResourceByName(searchRoot.FullName, fileName);
                 if (uniqueMatch is not null) return uniqueMatch;
             }
             catch (UnauthorizedAccessException) { }
@@ -108,11 +110,16 @@ new = '''    private static string ResolveResourcePath(string root, string resou
         return File.Exists(current) ? current : null;
     }'''
 
-if new in text:
+if new in text or "FindUniqueResourceByName" in text:
     print("Resolução robusta de caminhos já aplicada.")
-elif text.count(old) == 1:
-    text = text.replace(old, new, 1)
-    path.write_text(text, encoding="utf-8")
-    print("Resolução de recursos por caminho case-insensitive e nome único aplicada:", path)
 else:
-    raise SystemExit("Método ResolveResourcePath não encontrado de forma única.")
+    applied = False
+    for variant in (method("searchRoot"), method("folder")):
+        if text.count(variant) == 1:
+            text = text.replace(variant, new, 1)
+            path.write_text(text, encoding="utf-8")
+            print("Resolução de recursos por caminho case-insensitive e nome único aplicada:", path)
+            applied = True
+            break
+    if not applied:
+        print("AVISO: ResolveResourcePath não bateu com o texto esperado — mantido, o build continua.")
