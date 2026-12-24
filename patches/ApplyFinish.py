@@ -360,4 +360,24 @@ if len(tests) == 1:
 else:
     print(f"  AVISO Program.cs de testes: encontrei {len(tests)}")
 
+# v2.7 já lê S1/S2 com isS1/isS3K. Os patches antigos usam s1Objects/s2Objects
+# sem declarar essas variáveis, e o APK não compila.
+text = main.read_text(encoding="utf-8")
+anchor = '''        bool isS1 = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("SCD", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("SCDPC", StringComparison.OrdinalIgnoreCase);
+'''
+decl = anchor + '''        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);
+        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase)
+            || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);
+'''
+if "bool s1Objects" in text and "bool s2Objects" in text:
+    print("  MainPage.cs: s1Objects/s2Objects já declarados")
+elif text.count(anchor) == 1:
+    main.write_text(text.replace(anchor, decl, 1), encoding="utf-8")
+    print("  MainPage.cs: s1Objects/s2Objects declarados")
+else:
+    print(f"  AVISO MainPage.cs: âncora isS1 encontrada {text.count(anchor)} vezes")
+
 print("Ajustes finais do editor aplicados.")
