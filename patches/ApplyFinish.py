@@ -952,29 +952,57 @@ edit(main, '''                if (cell < 0 || cell >= 64)
                     if (cellText is null || !int.TryParse(cellText, out cell) || cell < 0 || cell >= cellCount) return;
                 }''')
 
-old_chips = '''            var chip = new Button
+old_chips = """            var chip = new Button
             {
                 Text = i.ToString("X2"), FontSize = 11, Padding = new Thickness(8, 4),
                 MinimumWidthRequest = 42, HeightRequest = 38, CornerRadius = 7,
                 BackgroundColor = (!_workspace.LayoutEraseMode && _workspace.LayoutBrush == i) ? Color.FromArgb("#E0A43A") : Color.FromArgb("#263244"),
                 TextColor = Colors.White
-            };'''
-new_chips = '''            byte[]? chunkPng = ChunkPictureBank.ChunkPng(_workspace, pictureIndex);
-            Button chip = chunkPng is byte[] png
-                ? new ImageButton
+            };
+            chip.Clicked += (_, _) =>
+            {
+                _workspace.SetLayoutBrush((ushort)chunkIndex);
+                _layoutFillMode = false;
+                _modeLabel.Text = $"Pincel selecionado: chunk {chunkIndex:X2}";
+                RefreshLayoutPalette();
+            };
+            _layoutPalette.Add(chip);"""
+new_chips = """            if (ChunkPictureBank.ChunkPng(_workspace, pictureIndex) is byte[] png)
+            {
+                var imageChip = new ImageButton
                 {
                     Source = ImageSource.FromStream(() => new MemoryStream(png)),
                     WidthRequest = 52, HeightRequest = 52, Padding = 2, CornerRadius = 6,
                     Aspect = Aspect.AspectFit,
                     BackgroundColor = (!_workspace.LayoutEraseMode && _workspace.LayoutBrush == chunkIndex) ? Color.FromArgb("#E0A43A") : Color.FromArgb("#263244")
-                }
-                : new Button
+                };
+                imageChip.Clicked += (_, _) =>
+                {
+                    _workspace.SetLayoutBrush((ushort)chunkIndex);
+                    _layoutFillMode = false;
+                    _modeLabel.Text = $"Pincel selecionado: chunk {chunkIndex:X2}";
+                    RefreshLayoutPalette();
+                };
+                _layoutPalette.Add(imageChip);
+            }
+            else
+            {
+                var chip = new Button
                 {
                     Text = chunkIndex.ToString("X2"), FontSize = 11, Padding = new Thickness(8, 4),
                     MinimumWidthRequest = 42, HeightRequest = 38, CornerRadius = 7,
                     BackgroundColor = (!_workspace.LayoutEraseMode && _workspace.LayoutBrush == chunkIndex) ? Color.FromArgb("#E0A43A") : Color.FromArgb("#263244"),
                     TextColor = Colors.White
-                };'''
+                };
+                chip.Clicked += (_, _) =>
+                {
+                    _workspace.SetLayoutBrush((ushort)chunkIndex);
+                    _layoutFillMode = false;
+                    _modeLabel.Text = $"Pincel selecionado: chunk {chunkIndex:X2}";
+                    RefreshLayoutPalette();
+                };
+                _layoutPalette.Add(chip);
+            }"""
 edit(main, old_chips, new_chips)
 
 # Sonic 1: o índice 0 do layout é o chunk vazio. O arquivo começa no chunk 1.
