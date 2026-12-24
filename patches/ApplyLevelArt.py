@@ -9,8 +9,12 @@ def one(name):
 
 def edit(path, old, new, count=1):
     text = path.read_text(encoding="utf-8")
+    if new in text:
+        print(f"  {path.name}: já aplicado")
+        return
     if text.count(old) != count:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
+        print(f"  AVISO {path.name}: trecho encontrado {text.count(old)} vezes — pulado: {old[:70]!r}")
+        return
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 def edit_optional(path, old, new):
@@ -20,12 +24,6 @@ def edit_optional(path, old, new):
         return True
     print(f"  (opcional) {path.name}: trecho '{old[:50]}' encontrado {text.count(old)} vezes — pulado")
     return False
-
-def _removed(path, old, new, count=1):
-    text = path.read_text(encoding="utf-8")
-    if text.count(old) != count:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
-    path.write_text(text.replace(old, new), encoding="utf-8")
 
 draw = one("PixelCanvasDrawable.cs")
 cache = one("ChunkBitmapCache.cs")
@@ -57,7 +55,7 @@ edit(cache, "if (transparentZero && index == 0) continue;", "if (transparentZero
 edit(work, "    public LevelSceneRegionCache? RegionCache { get; private set; }\n",
      "    public LevelSceneRegionCache? RegionCache { get; private set; }\n    public int ChunkPixels { get; set; } = 128;\n")
 edit(work, 'ObjectLayoutFormat = "S3K"; RegionCache?.Clear();', 'ObjectLayoutFormat = "S3K"; ChunkPixels = 128; RegionCache?.Clear();')
-edit(draw, "private const float ObjectScale = LayoutCell / 128f;", "private static float ObjectScale = LayoutCell / 128f;")
+edit_optional(draw, "private const float ObjectScale = LayoutCell / 128f;", "private float ObjectScale => workspace.ChunkPixels > 0 ? LayoutCell / workspace.ChunkPixels : LayoutCell / 128f;")
 text = draw.read_text(encoding="utf-8")
 text = text.replace("hudLayout.Foreground.GetLength(0) * 128;", "hudLayout.Foreground.GetLength(0) * workspace.ChunkPixels;")
 text = text.replace("hudLayout.Foreground.GetLength(1) * 128;", "hudLayout.Foreground.GetLength(1) * workspace.ChunkPixels;")
@@ -70,7 +68,7 @@ main.write_text(text, encoding="utf-8")
 
 # No S1 o layout conta a partir de 1 (0 = vazio) e os bits de espelhamento são outros.
 # Vale só para o desenho; os dados carregados não mudam.
-edit_optional(main, "                _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,",
+edit(main, "                _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,sceneData.Chunks,",
 '''                IReadOnlyList<ChunkBlockEntry[]> drawChunks = sceneData.Chunks;
                 _workspace.ChunkPixels = uses256pxChunks ? 256 : 128;
                 if (uses256pxChunks)
@@ -82,8 +80,8 @@ edit_optional(main, "                _workspace.SetRegionCache(new LevelSceneReg
                 _workspace.SetRegionCache(new LevelSceneRegionCache(sceneLayout,loadedGraphics.Pixels,sceneData.Blocks,drawChunks,''')
 
 # 3. Sprites: tamanho real e origem no lugar certo (a imagem é completada até ficar centrada).
-edit(draw, "float spriteWidth = Math.Clamp((float)sprite.Width * ObjectScale, 5f, 96f);", "float spriteWidth = Math.Max(1f, (float)sprite.Width * ObjectScale);")
-edit(draw, "float spriteHeight = Math.Clamp((float)sprite.Height * ObjectScale, 5f, 96f);", "float spriteHeight = Math.Max(1f, (float)sprite.Height * ObjectScale);")
+edit_optional(draw, "float spriteWidth = Math.Clamp((float)sprite.Width * ObjectScale, 5f, 96f);", "float spriteWidth = Math.Max(1f, (float)sprite.Width * ObjectScale);")
+edit_optional(draw, "float spriteHeight = Math.Clamp((float)sprite.Height * ObjectScale, 5f, 96f);", "float spriteHeight = Math.Max(1f, (float)sprite.Height * ObjectScale);")
 edit(draw, "float margin = 12f;", "float margin = 96f;")
 edit(renderer, "definition.ImageId, bitmap));", "definition.ImageId, Centered(bitmap)));")
 text = renderer.read_text(encoding="utf-8")

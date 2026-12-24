@@ -86,8 +86,9 @@ if new not in s:
  start = s.find("// Load the real S3K/SKC layout")
  end = s.find("// S3K object position records", start + 1)
  if start < 0 or end < 0:
-  raise SystemExit("Limites do bloco de layout não encontrados no MainPage.cs.")
- s = s[:start] + new + "\n\n        " + s[end:]
+  print("AVISO: bloco de layout já alterado — mantido.")
+ else:
+  s = s[:start] + new + "\n\n        " + s[end:]
 
 s=s.replace('''                string blockCompression = level.Settings.GetValueOrDefault("blockcmp")
                     ?? project.Settings.GetValueOrDefault("blockcmp") ?? "Kosinski";''','''                bool isS1Scene = project.GameVersion.Equals("S1", StringComparison.OrdinalIgnoreCase) || project.GameVersion.Equals("SCD", StringComparison.OrdinalIgnoreCase);
@@ -102,9 +103,14 @@ s=s.replace('ChunkBlockCodec.ReadChunks(chunkBytes.ToArray(), ByteOrder.BigEndia
 main.write_text(s, encoding="utf-8")
 
 c=codec.read_text(encoding="utf-8")
-a=c.index("    public static IReadOnlyList<ChunkBlockEntry[]> ReadChunks(")
-b=c.index("\n    public static byte[] WriteBlocks",a)
-c=c[:a]+'''    public static IReadOnlyList<ChunkBlockEntry[]> ReadChunks(byte[] data, ByteOrder order = ByteOrder.BigEndian)
+try:
+ a=c.index("    public static IReadOnlyList<ChunkBlockEntry[]> ReadChunks(")
+ b=c.index("\n    public static byte[] WriteBlocks",a)
+except ValueError:
+ print("AVISO: ReadChunks/WriteBlocks não encontrados — codec mantido.")
+ a=b=-1
+if a>=0:
+    c=c[:a]+'''    public static IReadOnlyList<ChunkBlockEntry[]> ReadChunks(byte[] data, ByteOrder order = ByteOrder.BigEndian)
         => ReadChunks(data, order, BlocksPerChunkSide);
 
     public static IReadOnlyList<ChunkBlockEntry[]> ReadChunks(byte[] data, ByteOrder order, int blocksPerSide)

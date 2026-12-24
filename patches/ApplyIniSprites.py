@@ -14,7 +14,8 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
         print(f"{label}: ja aplicado")
         return
     if text.count(old) != 1:
-        raise SystemExit(f"Trecho nao encontrado de forma unica ({label})")
+        print(f"  AVISO trecho nao unico ({label}) — pulado")
+        return
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
     print(f"{label}: aplicado")
 

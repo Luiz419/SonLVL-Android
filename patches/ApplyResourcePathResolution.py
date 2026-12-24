@@ -14,10 +14,10 @@ old = '''    private static string ResolveResourcePath(string root, string resou
 
         // SonLVL projects often store SonLVL.ini in an INI subfolder while
         // referenced resources are relative to the game/project root.
-        DirectoryInfo? searchRoot = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 5 && searchRoot is not null; depth++, searchRoot = searchRoot.Parent)
+        DirectoryInfo? folder = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 5 && folder is not null; depth++, folder = folder.Parent)
         {
-            string candidate = Path.GetFullPath(Path.Combine(searchRoot.FullName, normalized));
+            string candidate = Path.GetFullPath(Path.Combine(folder.FullName, normalized));
             if (File.Exists(candidate)) return candidate;
         }
         return direct;
@@ -30,12 +30,12 @@ new = '''    private static string ResolveResourcePath(string root, string resou
 
         // SonLVL projects may keep the INI in a subfolder. First preserve the
         // relative path while resolving each segment case-insensitively.
-        DirectoryInfo? searchRoot = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 5 && searchRoot is not null; depth++, searchRoot = searchRoot.Parent)
+        DirectoryInfo? folder = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 5 && folder is not null; depth++, folder = folder.Parent)
         {
-            string candidate = Path.GetFullPath(Path.Combine(searchRoot.FullName, normalized));
+            string candidate = Path.GetFullPath(Path.Combine(folder.FullName, normalized));
             if (File.Exists(candidate)) return candidate;
-            string? insensitive = ResolveSegmentsCaseInsensitive(searchRoot.FullName, normalized);
+            string? insensitive = ResolveSegmentsCaseInsensitive(folder.FullName, normalized);
             if (insensitive is not null) return insensitive;
         }
 
@@ -43,12 +43,12 @@ new = '''    private static string ResolveResourcePath(string root, string resou
         // filenames. Recover only a unique basename match; never guess when
         // multiple files with that name exist.
         string fileName = Path.GetFileName(normalized);
-        searchRoot = new DirectoryInfo(Path.GetFullPath(root));
-        for (int depth = 0; depth < 2 && searchRoot is not null; depth++, searchRoot = searchRoot.Parent)
+        folder = new DirectoryInfo(Path.GetFullPath(root));
+        for (int depth = 0; depth < 2 && folder is not null; depth++, folder = folder.Parent)
         {
             try
             {
-                string? uniqueMatch = FindUniqueResourceByName(searchRoot.FullName, fileName);
+                string? uniqueMatch = FindUniqueResourceByName(folder.FullName, fileName);
                 if (uniqueMatch is not null) return uniqueMatch;
             }
             catch (UnauthorizedAccessException) { }

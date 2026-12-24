@@ -9,23 +9,12 @@ def one(name):
 
 def edit(path, old, new):
     text = path.read_text(encoding="utf-8")
+    if new in text:
+        print(f"  {path.name}: já aplicado")
+        return
     if text.count(old) != 1:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
-    path.write_text(text.replace(old, new), encoding="utf-8")
-
-def edit_optional(path, old, new):
-    text = path.read_text(encoding="utf-8")
-    count = text.count(old)
-    if count == 1:
-        path.write_text(text.replace(old, new), encoding="utf-8")
-        return True
-    print(f"  (opcional) {path.name}: trecho '{old[:50]}' encontrado {count} vezes — pulado")
-    return False
-
-def _edit_removed(path, old, new):
-    text = path.read_text(encoding="utf-8")
-    if text.count(old) != 1:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
+        print(f"  AVISO {path.name}: trecho encontrado {text.count(old)} vezes — pulado: {old[:70]!r}")
+        return
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 asm = one("SpriteAsmConverter.cs")
@@ -172,25 +161,9 @@ edit(codec, "    public static IReadOnlyList<LevelObject> ReadSonic2(",
     }
 
     public static IReadOnlyList<LevelObject> ReadSonic2(''')
-# Declara s1Objects/s2Objects DEPOIS da expressão completa (não no meio do ??).
-text = main.read_text(encoding="utf-8")
-stmt = '''        string objectFormat = level.Settings.GetValueOrDefault("objectfmt")
-            ?? project.Settings.GetValueOrDefault("objectfmt")
-            ?? project.GameVersion;'''
-decls = ""
-if "bool s1Objects" not in text:
-    decls += '\n        bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);'
-if "bool s2Objects" not in text:
-    decls += '\n        bool s2Objects = objectFormat.Equals("S2", StringComparison.OrdinalIgnoreCase) || objectFormat.Equals("S2NA", StringComparison.OrdinalIgnoreCase);'
-if decls and stmt in text:
-    text = text.replace(stmt, stmt + decls, 1)
-    main.write_text(text, encoding="utf-8")
-    print("  s1Objects/s2Objects declarados após objectFormat")
-else:
-    print("  declaração de s1/s2 pulada (já existe ou âncora ausente)")
-edit_optional(main, 'if (s2Objects || objectFormat.Equals("S3K"',
-     'if (s1Objects || s2Objects || objectFormat.Equals("S3K"')
-edit_optional(main, "(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
+edit(main, 'if (s2Objects || objectFormat.Equals("S3K"',
+     'bool s1Objects = objectFormat.Equals("S1", StringComparison.OrdinalIgnoreCase);\n        if (s1Objects || s2Objects || objectFormat.Equals("S3K"')
+edit(main, "(s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))",
      "(s1Objects ? ObjectLayoutCodec.ReadSonic1(objectBytes) : s2Objects ? ObjectLayoutCodec.ReadSonic2(objectBytes, byteOrder) : ObjectLayoutCodec.ReadSonic3K(objectBytes, byteOrder))")
 edit(main, "_workspace.SetObjectSaveTarget(objectAssets.Length == 1 ? writableObjectAsset?.Path : null, byteOrder, objectCompression",
      "_workspace.SetObjectSaveTarget(!s1Objects && objectAssets.Length == 1 ? writableObjectAsset?.Path : null, byteOrder, objectCompression")

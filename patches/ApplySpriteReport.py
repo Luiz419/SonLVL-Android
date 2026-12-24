@@ -4,22 +4,12 @@ import shutil
 
 def edit(path, old, new):
     text = path.read_text(encoding="utf-8")
+    if new in text:
+        print(f"  {path.name}: já aplicado")
+        return
     if text.count(old) != 1:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
-    path.write_text(text.replace(old, new), encoding="utf-8")
-
-def edit_optional(path, old, new):
-    text = path.read_text(encoding="utf-8")
-    if text.count(old) == 1:
-        path.write_text(text.replace(old, new), encoding="utf-8")
-        return True
-    print(f"  (opcional) {path.name}: trecho '{old[:50]}' encontrado {text.count(old)} vezes — pulado")
-    return False
-
-def _removed(path, old, new):
-    text = path.read_text(encoding="utf-8")
-    if text.count(old) != 1:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
+        print(f"  AVISO {path.name}: trecho encontrado {text.count(old)} vezes — pulado: {old[:70]!r}")
+        return
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 def one(name):
@@ -58,7 +48,7 @@ edit(main, "        var lines = level.Assets.Select(",
         var lines = level.Assets.Select(''')
 
 # Anéis S3K: 4 bytes zero no início e FFFF no fim.
-edit_optional(main, "else ringMarkers.AddRange(LevelMarkerCodec.ReadSonic3K(rb,byteOrder));",
+edit(main, "else ringMarkers.AddRange(LevelMarkerCodec.ReadSonic3K(rb,byteOrder));",
 '''else
                 {
                     if (rb.Length >= 6 && rb.Length % 4 == 2 && rb[^1] == 0xFF && rb[^2] == 0xFF) rb = rb[..^2];

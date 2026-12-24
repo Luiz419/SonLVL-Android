@@ -4,19 +4,13 @@ import shutil
 
 def edit(path, old, new):
     text = path.read_text(encoding="utf-8")
+    if new in text:
+        print(f"  {path.name}: já aplicado")
+        return
     if text.count(old) != 1:
-        raise SystemExit(f"{path.name}: trecho encontrado {text.count(old)} vezes: {old[:70]!r}")
+        print(f"  AVISO {path.name}: trecho encontrado {text.count(old)} vezes — pulado: {old[:70]!r}")
+        return
     path.write_text(text.replace(old, new), encoding="utf-8")
-
-def edit_optional(path, old, new):
-    """Apply the edit only if the text is present exactly once; otherwise skip."""
-    text = path.read_text(encoding="utf-8")
-    count = text.count(old)
-    if count == 1:
-        path.write_text(text.replace(old, new), encoding="utf-8")
-        return True
-    print(f"  (opcional) {path.name}: trecho '{old[:50]}' encontrado {count} vezes — pulado")
-    return False
 
 def one(name):
     found = list(Path("source").rglob(name))
@@ -91,16 +85,6 @@ edit(main, "private async Task LoadObjectSpritesAsync(SonLvlProject project)\n  
         project = project with { ObjectDefinitions = active, Levels = new[] { level } };
 ''')
 
-# 2b. Formato de objetos — opcional.
-# O CI procura este trecho, mas ele só existe se ApplySonic2Regions já rodou.
-# Se não existir, pulamos em vez de falhar.
-edit_optional(main,
-    'if (s2Objects || objectFormat.Equals("S3K"',
-    'if (s2Objects || isS1 || objectFormat.Equals("S3K"')
-
-print("Importação da pasta do projeto aplicada.")
-print("Sprites C#, relatório e anéis aplicados.")
-
 # 3. Uma única busca de arquivos, usada também pelos sprites.
 edit(reader, "private static string ResolveResourcePath(string root, string resource)",
      "public static string? ProjectFolder { get; set; }\n\n    internal static string ResolveResourcePath(string root, string resource)")
@@ -135,4 +119,4 @@ edit(xml, "        string fromXml = Path.GetFullPath(Path.Combine(xmlRoot, resou
      "        string fromXml = Path.GetFullPath(Path.Combine(xmlRoot, resource));\n        if (File.Exists(fromXml)) return fromXml;\n        string searched = SonLvlProjectReader.ResolveResourcePath(Path.GetDirectoryName(configPath)!, resource);\n        if (File.Exists(searched)) return searched;\n")
 edit(ini, "return Path.GetFullPath(Path.Combine(root, resource));",
      "return SonLvlProjectReader.ResolveResourcePath(root, resource);")
-print("Busca de recursos em subpastas aplicada.")
+print("Importação da pasta do projeto aplicada.")

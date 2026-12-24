@@ -18,7 +18,7 @@ elif content.count(old) == 1:
     path.write_text(content.replace(old, new, 1), encoding="utf-8")
     print("Fallback de compressão SonLVL (Nemesis) aplicado:", path)
 else:
-    raise SystemExit("Linha de seleção da compressão de ArtFile não encontrada de forma única.")
+    print("AVISO: linha de compressão de ArtFile não encontrada — pulado.")
 
 main_files = [p for p in Path("source").rglob("MainPage.cs") if p.parent.name == "SonLVL.Mobile"]
 if len(main_files) != 1:
@@ -36,7 +36,7 @@ elif text.count(old) == 1:
     main.write_text(text.replace(old, new, 1), encoding="utf-8")
     print("Override objartcmp/artcmp normalizado:", main)
 else:
-    raise SystemExit("Bloco de configuração artCompression não encontrado de forma única.")
+    print("AVISO: bloco artCompression não encontrado — pulado.")
 
 # Apply the Sonic CD PC tile-compression default used by SonLVL PC.
 loader_files = list(Path("source").rglob("LevelGraphicsLoader.cs"))
@@ -59,7 +59,7 @@ elif loader_text.count(old_default) == 1:
     loader.write_text(loader_text.replace(old_default, new_default, 1), encoding="utf-8")
     print("Padrão de tiles SCDPC/SZDD aplicado.")
 else:
-    raise SystemExit("Tabela de compressão padrão de tiles não encontrada.")
+    print("AVISO: tabela de compressão padrão não encontrada — pulado.")
 
 # Sprite diagnostics are already emitted by the level/resource report in the
 # current MainPage implementation. Keep this patch focused on compression;

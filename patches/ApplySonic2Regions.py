@@ -92,6 +92,8 @@ if "ComposeChunk(" not in s:
 
 p=core/"ObjectLayoutCodec.cs"; s=p.read_text()
 s=s.replace("bool XFlip, bool YFlip, bool LoadAtAnyY)","bool XFlip, bool YFlip, bool LoadAtAnyY, bool LongDistance = false, bool RememberState = false)",1)
+if "bool LongDistance" not in s:
+    s=s.replace("bool LoadAtAnyY, bool RememberState = false)","bool LoadAtAnyY, bool LongDistance = false, bool RememberState = false)",1)
 if "ReadSonic2(" not in s:
  pos=s.index("    public static byte[] WriteSonic3K(")
  s=s[:pos]+r'''
