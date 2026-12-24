@@ -1274,6 +1274,7 @@ using SonLVL.Core.Formats;''',
 '''using System.Globalization;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using IImage = Microsoft.Maui.Graphics.IImage;
 using SonLVL.Core.Formats;''')
 
 edit(panels,
@@ -1293,7 +1294,7 @@ edit(panels,
                 HorizontalOptions = LayoutOptions.Center,
                 Color = Color.FromRgb(70 + (id * 47 % 130), 65 + (id * 71 % 130), 75 + (id * 29 % 130))
             };''',
-'''    public void SetItems(IEnumerable<KeyValuePair<byte, string>> items, Func<byte, IImage?>? spriteOf = null)
+'''    public void SetItems(IEnumerable<KeyValuePair<byte, string>> items, Func<byte, Microsoft.Maui.Graphics.IImage?>? spriteOf = null)
     {
         _list.Children.Clear();
         _items.Clear();
@@ -1302,7 +1303,7 @@ edit(panels,
         {
             byte id = item.Key;
             View icon;
-            if (spriteOf?.Invoke(id) is IImage sprite)
+            if (spriteOf?.Invoke(id) is Microsoft.Maui.Graphics.IImage sprite)
             {
                 icon = new GraphicsView
                 {
@@ -1325,7 +1326,7 @@ edit(panels,
 
 edit(panels,
 '''    private void Choose(byte id)''',
-'''    private sealed class ObjectSpriteIcon(IImage sprite) : IDrawable
+'''    private sealed class ObjectSpriteIcon(Microsoft.Maui.Graphics.IImage sprite) : IDrawable
     {
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
