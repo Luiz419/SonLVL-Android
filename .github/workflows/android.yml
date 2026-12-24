@@ -550,6 +550,8 @@ jobs:
         run: |
           python3 patches/ApplyFixesMapa.py
           python3 patches/ApplyEdicaoNiveis.py
+          python3 patches/ApplyCoresAneis.py
+          python3 patches/ApplyToqueTelaCheia.py
 
       - name: Build APK
         run: |
