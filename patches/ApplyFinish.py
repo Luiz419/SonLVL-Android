@@ -38,47 +38,9 @@ edit(codec,
      "private static readonly byte[] MegaDriveColorLevels = [0x00, 0x22, 0x44, 0x66, 0x88, 0xAA, 0xCC, 0xEE];",
      "private static readonly byte[] MegaDriveColorLevels = [0, 0x24, 0x49, 0x6D, 0x92, 0xB6, 0xDB, 0xFF];")
 
-# Auto-corrige endian da paleta clássica: se o verde vira roxo (G baixo, R+B alto),
-# o arquivo está little-endian e nós trocamos.
-edit(codec,
-     """        bool fourBit = format == "SKC";
-        int count = data.Length / 2;
-        var colors = new uint[count];
-        for (int i = 0; i < count; i++)
-        {
-            // Classic CRAM is big-endian. SKC (PC collection) stores 4-bit words little-endian.
-            ushort word = fourBit
-                ? (ushort)(data[i * 2] | (data[i * 2 + 1] << 8))
-                : (ushort)((data[i * 2] << 8) | data[i * 2 + 1]);
-            colors[i] = DecodeCramWord(word, fourBit);
-        }
-        return colors;""",
-     """        bool fourBit = format == "SKC";
-        int count = data.Length / 2;
-        var colors = new uint[count];
-        bool useLittle = fourBit;
-        if (!fourBit && count > 4)
-        {
-            long gSum = 0, rbSum = 0;
-            int sample = Math.Min(count, 16);
-            for (int i = 0; i < sample; i++)
-            {
-                ushort w = (ushort)((data[i * 2] << 8) | data[i * 2 + 1]);
-                uint c = DecodeCramWord(w, false);
-                gSum += (c >> 8) & 0xFF;
-                rbSum += ((c >> 16) & 0xFF) + (c & 0xFF);
-            }
-            if (gSum * 2 < rbSum) useLittle = true;
-        }
-        for (int i = 0; i < count; i++)
-        {
-            ushort word = useLittle
-                ? (ushort)(data[i * 2] | (data[i * 2 + 1] << 8))
-                : (ushort)((data[i * 2] << 8) | data[i * 2 + 1]);
-            colors[i] = DecodeCramWord(word, fourBit);
-        }
-        return colors;""")
-
+# A paleta clássica do Mega Drive fica big-endian.
+# Palavra 00 0E = vermelho puro (0xFFFF0000). Inverter o byte deixa a Green Hill roxa
+# e faz o teste "palette2 water colors" falhar.
 
 edit(loader, '''            if (!asset.Exists) continue;
             byte[] bytes = await File.ReadAllBytesAsync(asset.Path, cancellationToken);
