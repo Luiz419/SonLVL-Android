@@ -349,4 +349,17 @@ if changed:
 else:
     print("  MainPage.cs: fechamento do método já estava correto")
 
+# A curva do Mega Drive no PC é 00 22 44 66 88 AA CC EE (máximo EE, não FF).
+# O teste antigo exigia vermelho/verde/azul puros em FF e por isso quebrava.
+tests = [p for p in Path("source").rglob("Program.cs") if "SonLVL.Core.Tests" in p.as_posix()]
+if len(tests) == 1:
+    edit(tests[0],
+         "if (cram.Length != 3 || cram[0] != 0xFFFF0000u || cram[1] != 0xFF00FF00u || cram[2] != 0xFF0000FFu)",
+         "if (cram.Length != 3 || cram[0] != 0xFFEE0000u || cram[1] != 0xFF00EE00u || cram[2] != 0xFF0000EEu)")
+    edit(tests[0],
+         "if (s3kPaletteBytes.Length != testPalette.Length * 2 || s3kPaletteRead[0] != 0xFFFF0000u || s3kPaletteRead[1] != 0xFF00FF00u || s3kPaletteRead[2] != 0xFF0000FFu)",
+         "if (s3kPaletteBytes.Length != testPalette.Length * 2 || s3kPaletteRead[0] != 0xFFEE0000u || s3kPaletteRead[1] != 0xFF00EE00u || s3kPaletteRead[2] != 0xFF0000EEu)")
+else:
+    print(f"  AVISO Program.cs de testes: encontrei {len(tests)}")
+
 print("Ajustes finais do editor aplicados.")
