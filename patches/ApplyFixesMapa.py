@@ -10,10 +10,6 @@ def edit(rel, old, new):
         raise SystemExit(f'{rel}: trecho nao encontrado: {old}')
     p.write_text(s.replace(old, new), encoding='utf-8')
 
-# Sonic 1: no layout, 0 = vazio e N = chunk N-1
-edit('SonLVL.Core/Formats/LevelSceneRegionCache.cs', 'this.chunks=chunks;',
- 'this.chunks=chunks.Count>0&&chunks[0].Length==256 ? System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Prepend(chunks, System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,256), _ => new ChunkBlockEntry(ushort.MaxValue,false,false,0,0))))) : chunks;')
-
 d = 'SonLVL.Mobile/Editor/PixelCanvasDrawable.cs'
 # Anéis: usa o sprite do projeto; sem sprite, desenha um anel vazado
 s = (root / d).read_text(encoding='utf-8-sig')

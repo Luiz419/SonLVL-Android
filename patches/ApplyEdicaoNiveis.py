@@ -109,7 +109,7 @@ rep('    private async Task SaveProjectChanges()', '''    private string? _s1Bac
         foreach (var chunk in _workspace.Chunks)
             foreach (var e in chunk)
             {
-                int v = (e.Block & 0x3FF) | (e.XFlip ? 0x800 : 0) | (e.YFlip ? 0x1000 : 0) | ((e.Solidity1 & 3) << 13);
+                int v = (e.Block & 0x3FF) | (e.XFlip ? 0x400 : 0) | (e.YFlip ? 0x800 : 0) | ((e.Solidity1 & 3) << 12) | ((e.Solidity2 & 3) << 14);
                 data.Add((byte)(v >> 8)); data.Add((byte)v);
             }
         return data.ToArray();
