@@ -556,6 +556,7 @@ jobs:
           python3 patches/ApplyTela.py
           python3 patches/ApplyTelaCheia2.py
           python3 patches/ApplyMenuSaves.py
+          python3 patches/ApplyAneisTela.py
 
       - name: Build APK
         run: |
