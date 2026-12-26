@@ -34,7 +34,7 @@ if method_start < 0 or method_end < 0:
     raise SystemExit("Método DrawObjects/DrawLayout não encontrado")
 segment = s[method_start:method_end]
 for dimension in ("Width", "Height"):
-    target = f"float sprite{dimension} = Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 512f);"
+    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 96f) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
     if target in segment:
         continue
     pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
