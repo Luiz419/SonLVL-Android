@@ -562,6 +562,7 @@ jobs:
           python3 patches/ApplyPixelTela.py
           python3 patches/ApplyConfig.py
           python3 patches/ApplyCompilarRom.py
+          python3 patches/ApplySpriteVisualFixes.py
 
       - name: Build APK
         run: |
