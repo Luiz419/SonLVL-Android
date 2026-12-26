@@ -126,7 +126,15 @@ new_layout = '''        var edObjectPanel = new ObjectPalettePanel { WidthReques
         var edPropsPanel = new ObjectPropertiesPanel { WidthRequest = 210 };
         _objectPanel = edObjectPanel;
         _propsPanel = edPropsPanel;
-        edObjectPanel.ObjectChosen += id => _armedObjectId = id;
+        edObjectPanel.ObjectChosen += id =>
+        {
+            _armedObjectId = id;
+            if (id is not null)
+                _workspace.SetMode(EditorMode.Objects);
+            else
+                _workspace.ClearObjectSelection();
+            _canvas.Invalidate();
+        };
         edPropsPanel.ApplyRequested += (id, subtype, xFlip, yFlip) =>
         {
             LevelObject? selected = _workspace.GetSelectedObject();
