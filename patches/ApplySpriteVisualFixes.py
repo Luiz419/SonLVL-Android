@@ -33,7 +33,7 @@ for dimension in ("Width", "Height"):
         continue
     # Earlier workflow patches may already have changed the expression shape.
     # Match the entire declaration regardless of scale expression or clamp.
-    pattern = re.compile(rf"float sprite{dimension}\\s*=\\s*[^;]+;")
+    pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
     matches = list(pattern.finditer(s))
     if len(matches) != 1:
         raise SystemExit(f"Expressão sprite{dimension} não encontrada unicamente; matches={len(matches)}")
