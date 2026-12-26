@@ -264,7 +264,7 @@ tests.write_text(t)
 if "Sonic 2 objects flags round-trip" not in t:
  t+=r'''
 
-var s2o=new[]{new LevelObject(0x1234,0x567,0x2A,0x81,true,false,false,true,true)};
+var s2o=new[]{new LevelObject(0x1234,0x567,0x2A,0x81,true,true,false,true,true)};
 if(!ObjectLayoutCodec.ReadSonic2(ObjectLayoutCodec.WriteSonic2(s2o)).SequenceEqual(s2o))throw new Exception("Sonic 2 objects flags round-trip");
 var s2r=new[]{new Sonic2RingGroup(100,200,4,false),new Sonic2RingGroup(300,400,2,true)};
 var s2rr=Sonic2RingCodec.ReadGroups(Sonic2RingCodec.WriteGroups(s2r));
