@@ -34,7 +34,7 @@ if method_start < 0 or method_end < 0:
     raise SystemExit("Método DrawObjects/DrawLayout não encontrado")
 segment = s[method_start:method_end]
 for dimension in ("Width", "Height"):
-    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 96f) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
+    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 48f) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
     if target in segment:
         continue
     pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
@@ -60,7 +60,7 @@ print("Frame de Mapping selecionado preservado.")
 # Checks finais do patch.
 assert "ObjectLabelMode { get; private set; } = 0;" in workspace.read_text(encoding="utf-8")
 d = drawable.read_text(encoding="utf-8")
-assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Width * DrawScale, 5f, 96f)' in d
-assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Height * DrawScale, 5f, 96f)' in d
+assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Width * DrawScale, 5f, 48f)' in d
+assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Height * DrawScale, 5f, 48f)' in d
 assert "if (!bitmap.Pixels.Any(pixel => pixel != 0) && frames.Count > 1)" not in renderer.read_text(encoding="utf-8")
 print("Sanity checks finais passaram.")
