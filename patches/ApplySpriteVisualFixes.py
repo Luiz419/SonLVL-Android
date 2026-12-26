@@ -25,19 +25,24 @@ if new not in s:
 else:
     print("Etiquetas do canvas já desativadas por padrão.")
 
-# Corrige escala das sprites, tolerando diferenças de expressão no código-base.
+# Corrige escala somente no método DrawObjects, evitando declarações homônimas
+# em outras rotinas de desenho do canvas.
 s = drawable.read_text(encoding="utf-8")
+method_start = s.find("private void DrawObjects(")
+method_end = s.find("private void DrawLayout(", method_start)
+if method_start < 0 or method_end < 0:
+    raise SystemExit("Método DrawObjects/DrawLayout não encontrado")
+segment = s[method_start:method_end]
 for dimension in ("Width", "Height"):
     target = f"float sprite{dimension} = Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 512f);"
-    if target in s:
+    if target in segment:
         continue
-    # Earlier workflow patches may already have changed the expression shape.
-    # Match the entire declaration regardless of scale expression or clamp.
     pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
-    matches = list(pattern.finditer(s))
+    matches = list(pattern.finditer(segment))
     if len(matches) != 1:
-        raise SystemExit(f"Expressão sprite{dimension} não encontrada unicamente; matches={len(matches)}")
-    s = s[:matches[0].start()] + target + s[matches[0].end():]
+        raise SystemExit(f"Expressão sprite{dimension} no DrawObjects não encontrada unicamente; matches={len(matches)}")
+    segment = segment[:matches[0].start()] + target + segment[matches[0].end():]
+s = s[:method_start] + segment + s[method_end:]
 drawable.write_text(s, encoding="utf-8")
 print("Dimensões dos sprites ajustadas e verificadas.")
 
