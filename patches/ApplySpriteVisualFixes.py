@@ -31,9 +31,9 @@ for dimension in ("Width", "Height"):
     target = f"float sprite{dimension} = Math.Clamp((float)sprite.{dimension} * DrawScale, 5f, 512f);"
     if target in s:
         continue
-    pattern = re.compile(
-        rf"float sprite{dimension} = Math\.Clamp\(\(float\)sprite\.{dimension} \* [A-Za-z0-9_]+, [^;]+;"
-    )
+    # Earlier workflow patches may already have changed the expression shape.
+    # Match the entire declaration regardless of scale expression or clamp.
+    pattern = re.compile(rf"float sprite{dimension}\\s*=\\s*[^;]+;")
     matches = list(pattern.finditer(s))
     if len(matches) != 1:
         raise SystemExit(f"Expressão sprite{dimension} não encontrada unicamente; matches={len(matches)}")
