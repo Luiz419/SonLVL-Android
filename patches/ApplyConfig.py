@@ -5,6 +5,9 @@ main = next(Path('source').rglob('SonLVL.Mobile.csproj')).parent / 'MainPage.cs'
 s = main.read_text(encoding='utf-8-sig')
 def rep(a, b):
     global s
+    # Preserve the ShowGuide method already present in the extracted source.
+    if a == '    private byte[] ChunkBytes()' and 'private async Task ShowGuide()' in b:
+        b = re.sub(r'    private async Task ShowGuide\(\).*?(?=    private byte\[\] ChunkBytes\(\))', '', b, flags=re.S)
     if s.count(a) != 1: raise SystemExit('trecho: ' + a)
     s = s.replace(a, b)
 rep('        NoInsets(edRoot);', '        NoInsets(edRoot);\n        ApplyLook(edRoot);')
