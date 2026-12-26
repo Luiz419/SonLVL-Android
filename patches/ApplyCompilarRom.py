@@ -35,15 +35,39 @@ s = s[:a] + r'''    private async Task BuildRom()
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(f, to);
         }
-        // o script se vê como Linux-aarch64: entrega a ele os programas do Android
-        string tools = Path.Combine(work, "build_tools", "Android-aarch64"), linux = Path.Combine(work, "build_tools", "Linux-aarch64");
-        if (!Directory.Exists(tools)) throw new DirectoryNotFoundException("Falta build_tools/Android-aarch64 na decompilação.");
-        Directory.CreateDirectory(linux);
-        foreach (string f in Directory.GetFiles(tools))
+        // Normaliza executáveis ARM64 no cache de build, sem modificar a pasta original.
+        string buildTools = Path.Combine(work, "build_tools");
+        if (!Directory.Exists(buildTools))
+            throw new DirectoryNotFoundException("A pasta build_tools não existe na raiz da decompilação aberta. Abra a pasta raiz completa (a que contém build.lua e build_tools).");
+
+        string androidTools = Path.Combine(buildTools, "Android-aarch64");
+        string linuxTools = Path.Combine(buildTools, "Linux-aarch64");
+        if (Directory.Exists(androidTools))
         {
-            string to = Path.Combine(linux, Path.GetFileName(f));
-            File.Copy(f, to, true);
-            Android.Systems.Os.Chmod(to, 448);
+            Directory.CreateDirectory(linuxTools);
+            foreach (string f in Directory.GetFiles(androidTools))
+            {
+                string to = Path.Combine(linuxTools, Path.GetFileName(f));
+                File.Copy(f, to, true);
+                Android.Systems.Os.Chmod(to, 448);
+            }
+        }
+
+        // s1disasm exige build_tools/toybox-aarch64/p2bin. Procura p2bin
+        // existente nas subpastas e o coloca no caminho solicitado pelo script.
+        string toyboxTools = Path.Combine(buildTools, "toybox-aarch64");
+        Directory.CreateDirectory(toyboxTools);
+        string? p2bin = Directory.GetFiles(buildTools, "p2bin", SearchOption.AllDirectories)
+            .FirstOrDefault(f => !Path.GetFullPath(f).Equals(Path.GetFullPath(Path.Combine(toyboxTools, "p2bin")), StringComparison.Ordinal));
+        if (p2bin is not null)
+        {
+            string targetP2bin = Path.Combine(toyboxTools, "p2bin");
+            File.Copy(p2bin, targetP2bin, true);
+            Android.Systems.Os.Chmod(targetP2bin, 448);
+        }
+        else
+        {
+            throw new FileNotFoundException("O script da Decomp exige build_tools/toybox-aarch64/p2bin, mas não encontrei p2bin em build_tools. O executável ARM64 compatível precisa estar incluído ou ser recompilado; não é seguro usar binário de outra arquitetura.");
         }
         string lua = Path.Combine(FileSystem.AppDataDirectory, "lua");
         using (var input = await FileSystem.OpenAppPackageFileAsync("lua.bin"))
