@@ -41,6 +41,13 @@ rep('    private void PaintLayoutAt(', r'''    private SonLvlProject? _markerPro
         {
             foreach (var (view, tab) in map) view.IsVisible = tab == name;
             foreach (var b in tabs) b.BackgroundColor = Color.FromArgb(b.Text == name ? "#E2A43B" : "#242E3F");
+            // Entrar na aba Objetos também ativa o modo de interação do canvas.
+            if (name == "Objetos")
+            {
+                _workspace.SetMode(EditorMode.Objects);
+                _modeLabel.Text = "Modo: Objetos (selecione, coloque, mova ou remova)";
+                _canvas.Invalidate();
+            }
         }
         int at = 0;
         foreach (string name in new[] { "Fase", "Layout", "Objetos", "Colisão", "Paleta" })
