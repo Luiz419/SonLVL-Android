@@ -45,7 +45,7 @@ if s1_scale not in segment:
     # A etapa anterior do workflow qualifica IImage como Microsoft.Maui.Graphics.IImage.
     # Aceita ambas as grafias e whitespace de C# sem depender de igualdade literal.
     declaration_pattern = re.compile(
-        r"if\s*\(\s*workspace\.GetObjectSprite\(item\.Id\)\s+is\s+"
+        r"if\s*\(\s*workspace\.GetObjectSprite\(item\.Id(?:\s*,\s*item\.SubType)?\)\s+is\s+"
         r"(?:Microsoft\.Maui\.Graphics\.)?IImage\s+sprite\s*\)"
     )
     declaration_match = declaration_pattern.search(segment)
