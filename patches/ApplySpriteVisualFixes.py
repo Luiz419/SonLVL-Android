@@ -61,6 +61,6 @@ print("Frame de Mapping selecionado preservado.")
 assert "ObjectLabelMode { get; private set; } = 0;" in workspace.read_text(encoding="utf-8")
 d = drawable.read_text(encoding="utf-8")
 assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Width * DrawScale, 4f, 32f)' in d
-assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Height * DrawScale, 5f, 48f)' in d
+assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Height * DrawScale, 4f, 32f)' in d
 assert "if (!bitmap.Pixels.Any(pixel => pixel != 0) && frames.Count > 1)" not in renderer.read_text(encoding="utf-8")
 print("Sanity checks finais passaram.")
