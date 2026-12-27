@@ -41,6 +41,7 @@ method = r'''    private async Task BuildRom()
         _isBuildingRom = true;
         if (_loadedProject is null)
         {
+            _isBuildingRom = false;
             await DisplayAlert("Compilar no telefone", "Abra primeiro um projeto/decomp.", "OK");
             return;
         }
