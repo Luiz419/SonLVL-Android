@@ -5,7 +5,19 @@ from pathlib import Path
 main = next(Path("source").rglob("SonLVL.Mobile.csproj")).parent / "MainPage.cs"
 s = main.read_text(encoding="utf-8")
 
-for using in ("using System.Diagnostics;", "using System.IO.Compression;"):
+# NLua embeds the Lua 5.4 runtime into the Android app; no external "lua"
+# executable or PATH lookup is needed for .lua entrypoints.
+project = main.parent / "SonLVL.Mobile.csproj"
+project_text = project.read_text(encoding="utf-8")
+package_ref = '<PackageReference Include="NLua" Version="1.7.9" />'
+if package_ref not in project_text:
+    project_text = project_text.replace("</Project>", "  <ItemGroup>\n    " + package_ref + "\n  </ItemGroup>\n</Project>")
+    project.write_text(project_text, encoding="utf-8")
+    print("NLua 1.7.9 adicionado ao projeto MAUI para runtime Lua embutido.")
+else:
+    print("NLua já está referenciado no projeto MAUI.")
+
+for using in ("using System.Diagnostics;", "using System.IO.Compression;", "using NLua;"):
     if using not in s:
         idx = s.find("namespace ")
         if idx < 0:
@@ -115,7 +127,7 @@ method = r'''    private async Task BuildRom()
             if (args is null) return;
 
             bool confirm = await DisplayAlert("Compilar localmente",
-                $"Decomp extraída em:\n{destination}\n\nScript:\n{Path.GetRelativePath(destination, script)}\nArgumentos: {args}\n\nSerá executado por /system/bin/sh. A pasta data do projeto fica em /storage/emulated/0/SonLVL-Android/data.",
+                $"Decomp extraída em:\n{destination}\n\nScript:\n{Path.GetRelativePath(destination, script)}\nArgumentos: {args}\n\nScripts Lua serão executados pelo interpretador embutido no app; scripts shell usarão /system/bin/sh. A pasta data do projeto fica em /storage/emulated/0/SonLVL-Android/data.",
                 "Compilar", "Cancelar");
             if (!confirm) return;
 
@@ -135,8 +147,55 @@ method = r'''    private async Task BuildRom()
                     throw new DirectoryNotFoundException("A pasta extraída da decomp não existe: " + workingDirectory);
             }
 
-            string executable = runtime == "sh" ? "/system/bin/sh" : "lua";
-            if (runtime == "sh" && !File.Exists(executable))
+            if (runtime == "lua")
+            {
+                // Execute Lua in-process using NLua's bundled Android-compatible runtime.
+                // This removes the dependency on a preinstalled executable named "lua".
+                string log;
+                bool succeeded = true;
+                var output = new StringWriter();
+                TextWriter originalOut = Console.Out;
+                TextWriter originalError = Console.Error;
+                string originalDirectory = Directory.GetCurrentDirectory();
+                try
+                {
+                    Directory.SetCurrentDirectory(workingDirectory);
+                    Console.SetOut(output);
+                    Console.SetError(output);
+
+                    using var lua = new Lua();
+                    lua.NewTable("arg");
+                    LuaTable argTable = lua.GetTable("arg");
+                    argTable[0] = script;
+                    int argIndex = 1;
+                    foreach (string arg in args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                        argTable[argIndex++] = arg;
+
+                    lua.DoFile(script);
+                }
+                catch (Exception luaException)
+                {
+                    succeeded = false;
+                    output.WriteLine(luaException.ToString());
+                }
+                finally
+                {
+                    Console.SetOut(originalOut);
+                    Console.SetError(originalError);
+                    Directory.SetCurrentDirectory(originalDirectory);
+                }
+
+                log = output.ToString();
+                if (string.IsNullOrWhiteSpace(log))
+                    log = succeeded ? "(O script Lua terminou sem imprimir saída.)" : "(Lua falhou sem detalhes adicionais.)";
+                if (log.Length > 12000) log = log[^12000..];
+                await DisplayAlert(succeeded ? "Script Lua finalizado" : "Compilação Lua falhou",
+                    log, "OK");
+                return;
+            }
+
+            string executable = "/system/bin/sh";
+            if (!File.Exists(executable))
                 throw new FileNotFoundException("O shell do Android (/system/bin/sh) não está disponível.", executable);
 
             var startInfo = new ProcessStartInfo
@@ -148,7 +207,6 @@ method = r'''    private async Task BuildRom()
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
-            // The script is passed as a path relative to its verified working directory.
             startInfo.ArgumentList.Add(Path.GetRelativePath(workingDirectory, script));
             if (!string.IsNullOrWhiteSpace(args))
                 foreach (string arg in args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -171,7 +229,7 @@ method = r'''    private async Task BuildRom()
             string detail = ex.Message;
             if (ex is System.ComponentModel.Win32Exception || detail.Contains("No such file or directory", StringComparison.OrdinalIgnoreCase))
             {
-                detail += "\\n\\nConfira se o diretório extraído existe e se o interpretador solicitado está instalado. Para scripts Lua, o app ainda precisa localizar o executável Lua; essa dependência não pode ser resolvida apenas pelo ZIP da decomp.";
+                detail += "\\n\\nConfira se o diretório extraído existe e se o interpretador solicitado está instalado. Para scripts Lua, o interpretador NLua agora é embutido no aplicativo; se ocorrer outra falha, o log exibirá a etapa ou dependência restante do build.";
             }
             await DisplayAlert("Erro na compilação local", detail, "OK");
         }
