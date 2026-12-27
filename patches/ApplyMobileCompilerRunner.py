@@ -119,19 +119,37 @@ method = r'''    private async Task BuildRom()
                 "Compilar", "Cancelar");
             if (!confirm) return;
 
+            // Normalize paths and verify the selected entrypoint before starting.
+            // Some ZIPs contain an extra directory layer or use mixed separators.
+            script = Path.GetFullPath(script);
+            if (!File.Exists(script))
+                throw new FileNotFoundException("O script selecionado não existe após a extração. Extraia novamente o ZIP e tente de novo.", script);
+
+            string workingDirectory = Path.GetDirectoryName(script) ?? Path.GetFullPath(destination);
+            if (!Directory.Exists(workingDirectory))
+            {
+                // Avoid Process.Start failing with the opaque "No such file or directory"
+                // message for a stale/malformed working directory.
+                workingDirectory = Path.GetFullPath(destination);
+                if (!Directory.Exists(workingDirectory))
+                    throw new DirectoryNotFoundException("A pasta extraída da decomp não existe: " + workingDirectory);
+            }
+
+            string executable = runtime == "sh" ? "/system/bin/sh" : "lua";
+            if (runtime == "sh" && !File.Exists(executable))
+                throw new FileNotFoundException("O shell do Android (/system/bin/sh) não está disponível.", executable);
+
             var startInfo = new ProcessStartInfo
             {
-                // Android's system shell is available, but Lua needs a bundled or
-                // user-installed interpreter; report that dependency explicitly.
-                FileName = runtime == "sh" ? "/system/bin/sh" : "lua",
-                WorkingDirectory = Path.GetDirectoryName(script) ?? destination,
+                FileName = executable,
+                WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
-            if (runtime == "sh") startInfo.ArgumentList.Add(script);
-            else startInfo.ArgumentList.Add(script);
+            // The script is passed as a path relative to its verified working directory.
+            startInfo.ArgumentList.Add(Path.GetRelativePath(workingDirectory, script));
             if (!string.IsNullOrWhiteSpace(args))
                 foreach (string arg in args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                     startInfo.ArgumentList.Add(arg);
@@ -150,7 +168,12 @@ method = r'''    private async Task BuildRom()
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Erro na compilação local", ex.Message, "OK");
+            string detail = ex.Message;
+            if (ex is System.ComponentModel.Win32Exception || detail.Contains("No such file or directory", StringComparison.OrdinalIgnoreCase))
+            {
+                detail += "\\n\\nConfira se o diretório extraído existe e se o interpretador solicitado está instalado. Para scripts Lua, o app ainda precisa localizar o executável Lua; essa dependência não pode ser resolvida apenas pelo ZIP da decomp.";
+            }
+            await DisplayAlert("Erro na compilação local", detail, "OK");
         }
     }
 
