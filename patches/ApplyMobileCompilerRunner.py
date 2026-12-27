@@ -24,10 +24,21 @@ for using in ("using System.Diagnostics;", "using System.IO.Compression;", "usin
             raise SystemExit("namespace MainPage não encontrado")
         s = s[:idx] + using + "\n" + s[idx:]
 
+# Prevent duplicate taps from launching overlapping ZIP extraction / Lua executions.
+if "_isBuildingRom" not in s:
+    marker_field = "    private async Task BuildRom()"
+    s = s.replace(marker_field, "    private bool _isBuildingRom = false;\\n\\n" + marker_field, 1)
+
 start = s.index("    private async Task BuildRom()")
 end = s.index("    private static async Task WriteWithBackup(", start)
 method = r'''    private async Task BuildRom()
     {
+        if (_isBuildingRom)
+        {
+            await DisplayAlert("Compilação em andamento", "Já existe uma compilação sendo preparada ou executada. Aguarde terminar.", "OK");
+            return;
+        }
+        _isBuildingRom = true;
         if (_loadedProject is null)
         {
             await DisplayAlert("Compilar no telefone", "Abra primeiro um projeto/decomp.", "OK");
@@ -227,11 +238,23 @@ method = r'''    private async Task BuildRom()
         catch (Exception ex)
         {
             string detail = ex.Message;
+            try
+            {
+                string crashLog = Path.Combine(FileSystem.AppDataDirectory, "rom-build-crash.log");
+                await File.WriteAllTextAsync(crashLog,
+                    DateTime.Now.ToString("O") + Environment.NewLine + ex.ToString() + Environment.NewLine);
+                detail += "\\n\\nDiagnóstico completo salvo em: " + crashLog;
+            }
+            catch { }
             if (ex is System.ComponentModel.Win32Exception || detail.Contains("No such file or directory", StringComparison.OrdinalIgnoreCase))
             {
                 detail += "\\n\\nConfira se o diretório extraído existe e se o interpretador solicitado está instalado. Para scripts Lua, o interpretador NLua agora é embutido no aplicativo; se ocorrer outra falha, o log exibirá a etapa ou dependência restante do build.";
             }
             await DisplayAlert("Erro na compilação local", detail, "OK");
+        }
+        finally
+        {
+            _isBuildingRom = false;
         }
     }
 
