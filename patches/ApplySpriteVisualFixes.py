@@ -49,13 +49,13 @@ if s1_scale not in segment:
     block_open = segment.find("{", pos + len(declaration))
     if block_open < 0:
         raise SystemExit("Abertura do bloco de sprite não encontrada no DrawObjects")
-    segment = segment[:block_open + 1] + "\\n                " + s1_scale + segment[block_open + 1:]
+    segment = segment[:block_open + 1] + "\n                " + s1_scale + segment[block_open + 1:]
 
 # Ajusta dimensões: substitui o Clamp atual por fator proporcional, preservando
 # o tamanho normal dos sprites nos outros jogos.
 for dimension in ("Width", "Height"):
     expression = f'workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale)'
-    pattern = re.compile(rf'(?P<prefix>\\b(?:float\\s+)?sprite{dimension}\\s*=\\s*)[^;]+;')
+    pattern = re.compile(rf'(?P<prefix>\b(?:float\s+)?sprite{dimension}\s*=\s*)[^;]+;')
     matches = list(pattern.finditer(segment))
     if len(matches) != 1:
         raise SystemExit(f"Expressão sprite{dimension} no DrawObjects não encontrada unicamente; matches={len(matches)}")
