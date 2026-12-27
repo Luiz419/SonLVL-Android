@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds a safe Android-private decomp extraction and shell build runner."""
+"""Adds shared-storage data folder and Android shell build runner."""
 from pathlib import Path
 
 main = next(Path("source").rglob("SonLVL.Mobile.csproj")).parent / "MainPage.cs"
@@ -38,12 +38,25 @@ method = r'''    private async Task BuildRom()
                 return;
             }
 
-            // Use a private app-owned location. Never execute from SAF/shared storage.
-            string privateRoot = Path.Combine(FileSystem.AppDataDirectory, "Decomp");
-            Directory.CreateDirectory(privateRoot);
+            // Shared internal storage requested: /storage/emulated/0/SonLVL-Android/data.
+#if ANDROID
+            if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.R
+                && !Android.OS.Environment.IsExternalStorageManager)
+            {
+                await DisplayAlert("Permissão de armazenamento",
+                    "Para criar e usar a pasta data em /storage/emulated/0/SonLVL-Android/data, habilite 'Permitir gerenciamento de todos os arquivos' para SonLVL Mobile na próxima tela. Depois volte ao app e toque em Compilar novamente.", "Abrir configurações");
+                var settingsIntent = new Android.Content.Intent(Android.Provider.Settings.ActionManageAppAllFilesAccessPermission,
+                    Android.Net.Uri.Parse("package:" + Android.App.Application.Context.PackageName));
+                settingsIntent.AddFlags(Android.Content.ActivityFlags.NewTask);
+                Android.App.Application.Context.StartActivity(settingsIntent);
+                return;
+            }
+#endif
+            string sharedRoot = "/storage/emulated/0/SonLVL-Android/data";
+            Directory.CreateDirectory(sharedRoot);
             string projectName = Path.GetFileNameWithoutExtension(picked.FileName);
             foreach (char c in Path.GetInvalidFileNameChars()) projectName = projectName.Replace(c, '_');
-            string destination = Path.Combine(privateRoot, projectName);
+            string destination = Path.Combine(sharedRoot, projectName);
             Directory.CreateDirectory(destination);
 
             using (var input = await picked.OpenReadAsync())
@@ -72,7 +85,7 @@ method = r'''    private async Task BuildRom()
             if (scripts.Length == 0)
             {
                 await DisplayAlert("Script não encontrado",
-                    "O ZIP foi extraído para o armazenamento privado do app, mas não encontrei build.sh, compile.sh, buildrom.sh ou make.sh. Decomps que dependem de ferramentas x86/Windows não compilam diretamente no Android.",
+                    "O ZIP foi extraído para o armazenamento compartilhado /storage/emulated/0/SonLVL-Android/data, mas não encontrei build.sh, compile.sh, buildrom.sh ou make.sh. Decomps que dependem de ferramentas x86/Windows não compilam diretamente no Android.",
                     "OK");
                 return;
             }
@@ -95,7 +108,7 @@ Script:
 {Path.GetRelativePath(destination, script)}
 Argumentos: {args}
 
-Será executado por /system/bin/sh dentro do armazenamento privado do aplicativo.",
+Será executado por /system/bin/sh. A pasta data do projeto fica em /storage/emulated/0/SonLVL-Android/data.",
                 "Compilar", "Cancelar");
             if (!confirm) return;
 
@@ -136,4 +149,4 @@ s = s[:start] + method + s[end:]
 s = s.replace('MakeButton("Compilar no PC", BuildRom)', 'MakeButton("Compilar no telefone", BuildRom)')
 s = s.replace('MakeButton("Compilar ROM", BuildRom)', 'MakeButton("Compilar no telefone", BuildRom)')
 main.write_text(s, encoding="utf-8")
-print("Runner de compilação local com extração privada e execução de scripts sh aplicado.")
+print("Runner de compilação local com pasta data compartilhada e execução de scripts sh aplicado.")
