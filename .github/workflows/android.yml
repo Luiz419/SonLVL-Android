@@ -359,7 +359,7 @@ jobs:
           file "$LUA_OUTPUT"
           readelf -h "$LUA_OUTPUT" | grep -E "Class:.*ELF64|Machine:.*AArch64"
           readelf -l "$LUA_OUTPUT" | grep -F "/system/bin/linker64"
-          readelf -h "$LUA_OUTPUT" | grep -F "Type:.*DYN"
+          readelf -h "$LUA_OUTPUT" | grep -E "Type:.*DYN"
 
           python3 - <<'PY'
           from pathlib import Path
