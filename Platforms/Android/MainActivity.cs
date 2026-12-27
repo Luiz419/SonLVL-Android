@@ -3,6 +3,8 @@ using Android.Content;
 using Android.Content.PM;
 using Microsoft.Maui;
 
+[assembly: Android.Manifest.UsesPermission(Android.Manifest.Permission.ManageExternalStorage)]
+
 namespace SonLVL.Mobile;
 
 [Activity(Theme = "@style/Maui.SplashTheme",
