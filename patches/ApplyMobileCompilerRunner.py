@@ -76,25 +76,39 @@ method = r'''    private async Task BuildRom()
                 }
             }
 
-            var scripts = Directory.GetFiles(destination, "*.sh", SearchOption.AllDirectories)
+            // Recognize common shell entrypoints and the Lua entrypoints used by
+            // Sonic disassemblies (S1/S2 build.lua; S3K buildS3Complete.lua).
+            var shellScripts = Directory.GetFiles(destination, "*.sh", SearchOption.AllDirectories)
                 .Where(p => Path.GetFileName(p).Equals("build.sh", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("compile.sh", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("buildrom.sh", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("make.sh", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
-            if (scripts.Length == 0)
+                .Select(p => (Path: p, Runtime: "sh"))
+                .ToArray();
+            var luaScripts = Directory.GetFiles(destination, "*.lua", SearchOption.AllDirectories)
+                .Where(p => Path.GetFileName(p).Equals("build.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("buildS3Complete.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("buildS3K.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("compile.lua", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => Path.GetFileName(p).Equals("buildS3Complete.lua", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .Select(p => (Path: p, Runtime: "lua"))
+                .ToArray();
+            var candidates = shellScripts.Concat(luaScripts).OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (candidates.Length == 0)
             {
-                await DisplayAlert("Script não encontrado",
-                    "O ZIP foi extraído para o armazenamento compartilhado /storage/emulated/0/SonLVL-Android/data, mas não encontrei build.sh, compile.sh, buildrom.sh ou make.sh. Decomps que dependem de ferramentas x86/Windows não compilam diretamente no Android.",
+                await DisplayAlert("Script de compilação não encontrado",
+                    "Extraí o ZIP em " + destination + ", mas não localizei os entrypoints suportados (build.sh/compile.sh ou build.lua/buildS3Complete.lua). O log da extração está disponível no diretório data.",
                     "OK");
                 return;
             }
 
-            string? script = scripts.Length == 1 ? scripts[0] :
+            string? choice = candidates.Length == 1 ? Path.GetRelativePath(destination, candidates[0].Path) :
                 await DisplayActionSheet("Selecione o script de compilação", "Cancelar", null,
-                    scripts.Select(p => Path.GetRelativePath(destination, p)).ToArray());
-            if (string.IsNullOrWhiteSpace(script) || script == "Cancelar") return;
-            if (!Path.IsPathRooted(script)) script = Path.Combine(destination, script);
+                    candidates.Select(p => Path.GetRelativePath(destination, p.Path)).ToArray());
+            if (string.IsNullOrWhiteSpace(choice) || choice == "Cancelar") return;
+            var selected = candidates.First(p => Path.GetRelativePath(destination, p.Path) == choice);
+            string script = selected.Path;
+            string runtime = selected.Runtime;
             string args = await DisplayPromptAsync("Argumentos opcionais",
                 "Informe argumentos simples do script ou deixe vazio para usar os padrões.",
                 "Executar", "Cancelar", placeholder: "ex.: -v", initialValue: "");
@@ -107,14 +121,17 @@ method = r'''    private async Task BuildRom()
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = "/system/bin/sh",
+                // Android's system shell is available, but Lua needs a bundled or
+                // user-installed interpreter; report that dependency explicitly.
+                FileName = runtime == "sh" ? "/system/bin/sh" : "lua",
                 WorkingDirectory = Path.GetDirectoryName(script) ?? destination,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
-            startInfo.ArgumentList.Add(script);
+            if (runtime == "sh") startInfo.ArgumentList.Add(script);
+            else startInfo.ArgumentList.Add(script);
             if (!string.IsNullOrWhiteSpace(args))
                 foreach (string arg in args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                     startInfo.ArgumentList.Add(arg);
