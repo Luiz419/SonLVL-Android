@@ -151,7 +151,7 @@ method = r'''    private async Task BuildRom()
             {
                 // Execute Lua in-process using NLua's bundled Android-compatible runtime.
                 // This removes the dependency on a preinstalled executable named "lua".
-                string log;
+                string luaLog;
                 bool succeeded = true;
                 var output = new StringWriter();
                 TextWriter originalOut = Console.Out;
@@ -185,12 +185,12 @@ method = r'''    private async Task BuildRom()
                     Directory.SetCurrentDirectory(originalDirectory);
                 }
 
-                log = output.ToString();
-                if (string.IsNullOrWhiteSpace(log))
-                    log = succeeded ? "(O script Lua terminou sem imprimir saída.)" : "(Lua falhou sem detalhes adicionais.)";
-                if (log.Length > 12000) log = log[^12000..];
+                luaLog = output.ToString();
+                if (string.IsNullOrWhiteSpace(luaLog))
+                    luaLog = succeeded ? "(O script Lua terminou sem imprimir saída.)" : "(Lua falhou sem detalhes adicionais.)";
+                if (luaLog.Length > 12000) luaLog = luaLog[^12000..];
                 await DisplayAlert(succeeded ? "Script Lua finalizado" : "Compilação Lua falhou",
-                    log, "OK");
+                    luaLog, "OK");
                 return;
             }
 
