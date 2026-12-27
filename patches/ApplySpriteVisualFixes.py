@@ -42,11 +42,18 @@ if s1_scale not in segment:
     # No código-base, sprite é obtido por pattern matching no próprio if.
     # Encontra a abertura do bloco a partir dessa condição, sem exigir
     # uma segunda ocorrência textual da condição (causa do erro na build 349).
-    declaration = "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"
-    pos = segment.find(declaration)
-    if pos < 0:
-        raise SystemExit("Condição GetObjectSprite(item.Id) não encontrada no DrawObjects")
-    block_open = segment.find("{", pos + len(declaration))
+    # A etapa anterior do workflow qualifica IImage como Microsoft.Maui.Graphics.IImage.
+    # Aceita ambas as grafias e whitespace de C# sem depender de igualdade literal.
+    declaration_pattern = re.compile(
+        r"if\\s*\\(\\s*workspace\\.GetObjectSprite\\(item\\.Id\\)\\s+is\\s+"
+        r"(?:Microsoft\\.Maui\\.Graphics\\.)?IImage\\s+sprite\\s*\\)"
+    )
+    declaration_match = declaration_pattern.search(segment)
+    if declaration_match is None:
+        excerpt = segment[max(0, segment.find("GetObjectSprite") - 80):segment.find("GetObjectSprite") + 180]
+        raise SystemExit("Condição de sprite não reconhecida em DrawObjects; trecho: " + excerpt)
+    pos = declaration_match.start()
+    block_open = segment.find("{", declaration_match.end())
     if block_open < 0:
         raise SystemExit("Abertura do bloco de sprite não encontrada no DrawObjects")
     segment = segment[:block_open + 1] + "\n                " + s1_scale + segment[block_open + 1:]
