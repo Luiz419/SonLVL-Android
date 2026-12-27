@@ -33,8 +33,18 @@ method_end = s.find("private void DrawLayout(", method_start)
 if method_start < 0 or method_end < 0:
     raise SystemExit("Método DrawObjects/DrawLayout não encontrado")
 segment = s[method_start:method_end]
+# Sonic 1: dimensiona o sprite inteiro por um fator uniforme. O limite anterior
+# aplicava Clamp separado a largura e altura, deformando sprites e não resolvendo
+# frames cujo bounding box era muito maior. Ajusta proporcionalmente para caber
+# em 32 unidades de tela, preservando a razão de aspecto.
+s1_scale = 'float s1SpriteScale = Math.Min(1f, 32f / Math.Max(1f, Math.Max((float)sprite.Width * DrawScale, (float)sprite.Height * DrawScale)));'
+if s1_scale not in segment:
+    segment = segment.replace("private void DrawObjects(", "private void DrawObjects(") # method signature remains untouched
+    first = segment.find("{")
+    if first < 0: raise SystemExit("Corpo DrawObjects não encontrado")
+    segment = segment[:first + 1] + "\n        " + s1_scale + segment[first + 1:]
 for dimension in ("Width", "Height"):
-    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.{dimension} * DrawScale, 4f, 32f) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
+    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
     if target in segment:
         continue
     pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
@@ -60,7 +70,8 @@ print("Frame de Mapping selecionado preservado.")
 # Checks finais do patch.
 assert "ObjectLabelMode { get; private set; } = 0;" in workspace.read_text(encoding="utf-8")
 d = drawable.read_text(encoding="utf-8")
-assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Width * DrawScale, 4f, 32f)' in d
-assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Clamp((float)sprite.Height * DrawScale, 4f, 32f)' in d
+assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.Width * DrawScale * s1SpriteScale)' in d
+assert 'workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.Height * DrawScale * s1SpriteScale)' in d
+assert 'float s1SpriteScale = Math.Min(1f, 32f / Math.Max(1f, Math.Max((float)sprite.Width * DrawScale, (float)sprite.Height * DrawScale)))' in d
 assert "if (!bitmap.Pixels.Any(pixel => pixel != 0) && frames.Count > 1)" not in renderer.read_text(encoding="utf-8")
 print("Sanity checks finais passaram.")
