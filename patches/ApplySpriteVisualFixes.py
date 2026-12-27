@@ -39,10 +39,16 @@ segment = s[method_start:method_end]
 # em 32 unidades de tela, preservando a razão de aspecto.
 s1_scale = 'float s1SpriteScale = Math.Min(1f, 32f / Math.Max(1f, Math.Max((float)sprite.Width * DrawScale, (float)sprite.Height * DrawScale)));'
 if s1_scale not in segment:
-    segment = segment.replace("private void DrawObjects(", "private void DrawObjects(") # method signature remains untouched
-    first = segment.find("{")
-    if first < 0: raise SystemExit("Corpo DrawObjects não encontrado")
-    segment = segment[:first + 1] + "\n        " + s1_scale + segment[first + 1:]
+    # A variável sprite só existe dentro do pattern matching IImage sprite.
+    # Inserir a escala neste bloco, não no início do método DrawObjects.
+    sprite_block = "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"
+    block_pos = segment.find(sprite_block)
+    if block_pos < 0:
+        raise SystemExit("Bloco IImage sprite não encontrado no DrawObjects")
+    block_open = segment.find("{", block_pos + len(sprite_block))
+    if block_open < 0:
+        raise SystemExit("Abertura do bloco IImage sprite não encontrada")
+    segment = segment[:block_open + 1] + "\n                " + s1_scale + segment[block_open + 1:]
 for dimension in ("Width", "Height"):
     target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
     if target in segment:
