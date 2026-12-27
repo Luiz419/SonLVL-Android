@@ -39,25 +39,38 @@ segment = s[method_start:method_end]
 # em 32 unidades de tela, preservando a razão de aspecto.
 s1_scale = 'float s1SpriteScale = Math.Min(1f, 32f / Math.Max(1f, Math.Max((float)sprite.Width * DrawScale, (float)sprite.Height * DrawScale)));'
 if s1_scale not in segment:
-    # A variável sprite só existe dentro do pattern matching IImage sprite.
-    # Inserir a escala neste bloco, não no início do método DrawObjects.
-    sprite_block = "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"
-    block_pos = segment.find(sprite_block)
-    if block_pos < 0:
-        raise SystemExit("Bloco IImage sprite não encontrado no DrawObjects")
-    block_open = segment.find("{", block_pos + len(sprite_block))
+    # Compatível com os dois formatos de DrawObjects: pattern matching direto
+    # ou sprite resolvido por subtipo e validado em if (sprite is not null).
+    candidates = [
+        ("if (workspace.GetObjectSprite(item.Id) is IImage sprite)", "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"),
+        ("IImage? sprite = workspace.GetObjectSprite(item.Id, item.SubType);", "if (sprite is not null)"),
+        ("IImage sprite = workspace.GetObjectSprite(item.Id, item.SubType);", "if (sprite is not null)"),
+    ]
+    block_open = -1
+    for declaration, guard in candidates:
+        pos = segment.find(declaration)
+        if pos < 0:
+            continue
+        guard_pos = segment.find(guard, pos + len(declaration))
+        if guard_pos < 0:
+            continue
+        block_open = segment.find("{", guard_pos + len(guard))
+        if block_open >= 0:
+            break
     if block_open < 0:
-        raise SystemExit("Abertura do bloco IImage sprite não encontrada")
-    segment = segment[:block_open + 1] + "\n                " + s1_scale + segment[block_open + 1:]
+        raise SystemExit("Bloco de sprite (IImage/subtipo) não encontrado no DrawObjects")
+    segment = segment[:block_open + 1] + "\\n                " + s1_scale + segment[block_open + 1:]
+
+# Ajusta ambas as dimensões respeitando se a variável é declarada neste ponto
+# (float spriteWidth) ou já foi declarada antes (spriteHeight).
 for dimension in ("Width", "Height"):
-    target = f'float sprite{dimension} = workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale);'
-    if target in segment:
-        continue
-    pattern = re.compile(rf"float sprite{dimension}\s*=\s*[^;]+;")
+    expression = f'workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale)'
+    pattern = re.compile(rf'(?P<prefix>\\b(?:float\\s+)?sprite{dimension}\\s*=\\s*)[^;]+;')
     matches = list(pattern.finditer(segment))
     if len(matches) != 1:
         raise SystemExit(f"Expressão sprite{dimension} no DrawObjects não encontrada unicamente; matches={len(matches)}")
-    segment = segment[:matches[0].start()] + target + segment[matches[0].end():]
+    match = matches[0]
+    segment = segment[:match.start()] + match.group("prefix") + expression + ";" + segment[match.end():]
 s = s[:method_start] + segment + s[method_end:]
 drawable.write_text(s, encoding="utf-8")
 print("Dimensões dos sprites ajustadas e verificadas.")
