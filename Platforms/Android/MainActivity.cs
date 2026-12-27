@@ -1,9 +1,10 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
+using Android.Manifest;
 using Microsoft.Maui;
 
-[assembly: Android.Manifest.UsesPermission(Android.Manifest.Permission.ManageExternalStorage)]
+[assembly: UsesPermission(Manifest.Permission.ManageExternalStorage)]
 
 namespace SonLVL.Mobile;
 
