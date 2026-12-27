@@ -367,6 +367,9 @@ jobs:
           import os
 
           project = Path(os.environ["PROJECT"])
+          if not project.is_absolute():
+              project = Path(os.environ["GITHUB_WORKSPACE"]) / project
+          project = project.resolve()
           project_dir = project.parent
           native_rel = "Platforms/Android/jniLibs/arm64-v8a/liblua.so"
           csproj = project.read_text(encoding="utf-8")
