@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Adds a local compiler runner screen to the Android app after existing patches."""
+"""Adds a safe Android-private decomp extraction and shell build runner."""
 from pathlib import Path
 
 main = next(Path("source").rglob("SonLVL.Mobile.csproj")).parent / "MainPage.cs"
 s = main.read_text(encoding="utf-8")
 
-if "using System.Diagnostics;" not in s:
-    idx = s.find("namespace ")
-    if idx < 0:
-        raise SystemExit("namespace MainPage não encontrado")
-    s = s[:idx] + "using System.Diagnostics;\n\n" + s[idx:]
+for using in ("using System.Diagnostics;", "using System.IO.Compression;"):
+    if using not in s:
+        idx = s.find("namespace ")
+        if idx < 0:
+            raise SystemExit("namespace MainPage não encontrado")
+        s = s[:idx] + using + "\n" + s[idx:]
 
 start = s.index("    private async Task BuildRom()")
 end = s.index("    private static async Task WriteWithBackup(", start)
@@ -26,51 +27,103 @@ method = r'''    private async Task BuildRom()
             if (Unsaved) await SaveProjectChanges();
             if (Unsaved) return;
 
-            var chosen = await FilePicker.Default.PickAsync(new PickOptions
+            var picked = await FilePicker.Default.PickAsync(new PickOptions
             {
-                PickerTitle = "Selecione o assembler/compilador executável da decomp"
+                PickerTitle = "Selecione o ZIP da decompilação (S1/S2/S3K)"
             });
-            if (chosen is null) return;
+            if (picked is null) return;
+            if (!picked.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                await DisplayAlert("Arquivo inválido", "Selecione um arquivo ZIP da decomp. O ZIP não é um executável.", "OK");
+                return;
+            }
 
-            string executable = chosen.FullPath;
-            string args = await DisplayPromptAsync(
-                "Argumentos de compilação",
-                "Informe os argumentos que o compilador da decomp espera. Deixe vazio se não precisar.",
-                "Executar", "Cancelar", placeholder: "ex.: -v",
-                initialValue: "");
+            // Use a private app-owned location. Never execute from SAF/shared storage.
+            string privateRoot = Path.Combine(FileSystem.AppDataDirectory, "Decomp");
+            Directory.CreateDirectory(privateRoot);
+            string projectName = Path.GetFileNameWithoutExtension(picked.FileName);
+            foreach (char c in Path.GetInvalidFileNameChars()) projectName = projectName.Replace(c, '_');
+            string destination = Path.Combine(privateRoot, projectName);
+            Directory.CreateDirectory(destination);
+
+            using (var input = await picked.OpenReadAsync())
+            using (var archive = new ZipArchive(input, ZipArchiveMode.Read))
+            {
+                string rootFull = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    string target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
+                    if (!target.StartsWith(rootFull, StringComparison.Ordinal))
+                        throw new InvalidDataException("O ZIP contém um caminho de arquivo inseguro.");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    using var source = entry.Open();
+                    using var output = File.Create(target);
+                    await source.CopyToAsync(output);
+                }
+            }
+
+            var scripts = Directory.GetFiles(destination, "*.sh", SearchOption.AllDirectories)
+                .Where(p => Path.GetFileName(p).Equals("build.sh", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("compile.sh", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("buildrom.sh", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("make.sh", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (scripts.Length == 0)
+            {
+                await DisplayAlert("Script não encontrado",
+                    "O ZIP foi extraído para o armazenamento privado do app, mas não encontrei build.sh, compile.sh, buildrom.sh ou make.sh. Decomps que dependem de ferramentas x86/Windows não compilam diretamente no Android.",
+                    "OK");
+                return;
+            }
+
+            string? script = scripts.Length == 1 ? scripts[0] :
+                await DisplayActionSheet("Selecione o script de compilação", "Cancelar", null,
+                    scripts.Select(p => Path.GetRelativePath(destination, p)).ToArray());
+            if (string.IsNullOrWhiteSpace(script) || script == "Cancelar") return;
+            if (!Path.IsPathRooted(script)) script = Path.Combine(destination, script);
+            string args = await DisplayPromptAsync("Argumentos opcionais",
+                "Informe argumentos simples do script ou deixe vazio para usar os padrões.",
+                "Executar", "Cancelar", placeholder: "ex.: -v", initialValue: "");
             if (args is null) return;
 
-            bool confirm = await DisplayAlert(
-                "Compilação local",
-                $"Executável: {Path.GetFileName(executable)}\nArgumentos: {args}\n\nO processo será executado no Android. Alguns compiladores de PC (x86/x64 ou scripts .bat/.sh) não são compatíveis com Android.",
+            bool confirm = await DisplayAlert("Compilar localmente",
+                $"Decomp extraída em:
+{destination}
+
+Script:
+{Path.GetRelativePath(destination, script)}
+Argumentos: {args}
+
+Será executado por /system/bin/sh dentro do armazenamento privado do aplicativo.",
                 "Compilar", "Cancelar");
             if (!confirm) return;
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = executable,
-                Arguments = args,
-                WorkingDirectory = Path.GetDirectoryName(executable) ?? FileSystem.AppDataDirectory,
+                FileName = "/system/bin/sh",
+                WorkingDirectory = Path.GetDirectoryName(script) ?? destination,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            startInfo.ArgumentList.Add(script);
+            if (!string.IsNullOrWhiteSpace(args))
+                foreach (string arg in args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    startInfo.ArgumentList.Add(arg);
+
             using var process = new Process { StartInfo = startInfo };
             if (!process.Start())
-                throw new InvalidOperationException("O Android não conseguiu iniciar o executável selecionado.");
-
+                throw new InvalidOperationException("O Android não conseguiu iniciar /system/bin/sh.");
             Task<string> stdout = process.StandardOutput.ReadToEndAsync();
             Task<string> stderr = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             string log = (await stdout) + "\n" + (await stderr);
-            if (string.IsNullOrWhiteSpace(log)) log = "(O compilador não produziu saída.)";
+            if (string.IsNullOrWhiteSpace(log)) log = "(O script não produziu saída.)";
             if (log.Length > 12000) log = log[^12000..];
-
-            await DisplayAlert(
-                process.ExitCode == 0 ? "Compilação finalizada" : "Compilação falhou",
-                $"Código de saída: {process.ExitCode}\n\n{log}",
-                "OK");
+            await DisplayAlert(process.ExitCode == 0 ? "Compilação finalizada" : "Compilação falhou",
+                $"Código de saída: {process.ExitCode}\n\n{log}", "OK");
         }
         catch (Exception ex)
         {
@@ -83,4 +136,4 @@ s = s[:start] + method + s[end:]
 s = s.replace('MakeButton("Compilar no PC", BuildRom)', 'MakeButton("Compilar no telefone", BuildRom)')
 s = s.replace('MakeButton("Compilar ROM", BuildRom)', 'MakeButton("Compilar no telefone", BuildRom)')
 main.write_text(s, encoding="utf-8")
-print("Runner de compilação local aplicado.")
+print("Runner de compilação local com extração privada e execução de scripts sh aplicado.")
