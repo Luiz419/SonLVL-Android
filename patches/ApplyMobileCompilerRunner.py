@@ -100,6 +100,24 @@ method = r'''    private async Task BuildRom()
                 }
             }
 
+            // Fix the upstream Lua OS/architecture detector for Android ARM64.
+            // Its broad "^arm" pattern otherwise labels "aarch64" as "arm",
+            // causing common.lua to look for build_tools/Android-arm instead of
+            // the ZIP's build_tools/Android-aarch64 native tool bundle.
+            string osDetector = Path.Combine(destination, "build_tools", "lua", "get_os_name.lua");
+            if (File.Exists(osDetector))
+            {
+                string detectorText = await File.ReadAllTextAsync(osDetector);
+                const string armPattern = "        ['^arm']            = 'arm',";
+                const string arm64Pattern = "        ['^aarch64']       = 'aarch64',\n" + armPattern;
+                if (detectorText.Contains(armPattern, StringComparison.Ordinal)
+                    && !detectorText.Contains("['^aarch64']", StringComparison.Ordinal))
+                {
+                    detectorText = detectorText.Replace(armPattern, arm64Pattern, StringComparison.Ordinal);
+                    await File.WriteAllTextAsync(osDetector, detectorText);
+                }
+            }
+
             // Recognize common shell entrypoints and the Lua entrypoints used by
             // Sonic disassemblies (S1/S2 build.lua; S3K buildS3Complete.lua).
             var shellScripts = Directory.GetFiles(destination, "*.sh", SearchOption.AllDirectories)
