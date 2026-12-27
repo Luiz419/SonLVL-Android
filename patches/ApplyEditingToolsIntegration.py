@@ -28,7 +28,7 @@ if 'private async Task ImportTilesImage()' in s:
 else:
     # ImportImageTexture belongs to the copied MainPage.Editing.cs partial,
     # so inject the picker handler into MainPage.cs at the class closing brace.
-    class_end = s.rfind("\\n}")
+    class_end = s.rfind("\n}")
     if class_end < 0:
         raise SystemExit("Could not locate MainPage class closing brace")
     s = s[:class_end] + method + s[class_end:]
