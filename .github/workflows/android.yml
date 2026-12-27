@@ -565,6 +565,7 @@ jobs:
           python3 patches/ApplyMobileCompilerRunner.py
           python3 patches/ApplyMobileCompilerSafety.py
           python3 patches/ApplyMobileCompilerDiagnostic.py
+          python3 patches/ApplyMobileCompilerTrace.py
           python3 patches/ApplySpriteVisualFixes.py
 
       - name: Build APK
