@@ -24,8 +24,28 @@ setup = r'''                    // Copy the selected disassembly's native tool b
                     // into app-private storage. This avoids trying to execute binaries directly
                     // from /storage/emulated/0, where Android applies a no-exec policy.
                     string sourceBuildTools = Path.Combine(destination, "build_tools");
-                    if (!Directory.Exists(sourceBuildTools))
-                        throw new DirectoryNotFoundException("A pasta build_tools não existe no ZIP selecionado: " + sourceBuildTools);
+                    if (!Directory.Exists(sourceBuildTools) ||
+                        !Directory.Exists(Path.Combine(sourceBuildTools, "Android-aarch64")))
+                    {
+                        // Some archives wrap the repository in one or more top-level folders.
+                        string? discoveredTools = Directory.GetDirectories(destination, "build_tools", SearchOption.AllDirectories)
+                            .FirstOrDefault(candidate =>
+                                Directory.Exists(Path.Combine(candidate, "Android-aarch64")));
+                        if (discoveredTools != null)
+                        {
+                            sourceBuildTools = discoveredTools;
+                            Console.WriteLine("[AndroidNativeTools] build_tools encontrada em: " + sourceBuildTools);
+                        }
+                        else
+                        {
+                            string found = string.Join(Environment.NewLine,
+                                Directory.GetDirectories(destination, "build_tools", SearchOption.AllDirectories));
+                            throw new DirectoryNotFoundException(
+                                "Não encontrei build_tools contendo Android-aarch64 dentro do ZIP extraído em: " +
+                                destination + (string.IsNullOrWhiteSpace(found) ? "" :
+                                Environment.NewLine + "Pastas build_tools encontradas:" + Environment.NewLine + found));
+                        }
+                    }
 
                     Directory.CreateDirectory(nativeToolsRoot);
                     foreach (string sourceFile in Directory.GetFiles(sourceBuildTools, "*", SearchOption.AllDirectories))
