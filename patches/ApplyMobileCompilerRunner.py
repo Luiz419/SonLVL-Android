@@ -27,7 +27,7 @@ for using in ("using System.Diagnostics;", "using System.IO.Compression;", "usin
 # Prevent duplicate taps from launching overlapping ZIP extraction / Lua executions.
 if "_isBuildingRom" not in s:
     marker_field = "    private async Task BuildRom()"
-    s = s.replace(marker_field, "    private bool _isBuildingRom = false;\\n\\n" + marker_field, 1)
+    s = s.replace(marker_field, "    private bool _isBuildingRom = false;\n\n" + marker_field, 1)
 
 start = s.index("    private async Task BuildRom()")
 end = s.index("    private static async Task WriteWithBackup(", start)
