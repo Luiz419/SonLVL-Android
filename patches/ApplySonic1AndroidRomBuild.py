@@ -54,6 +54,7 @@ method = r'''    private async Task BuildRom()
             string wrapper = string.Join("\n", new[]
             {
                 $"local root = {LuaString(root)}",
+                "package.loaded[\\"build_tools.lua.get_os_name\\"] = { get_os_name = function() return \\"Android\\", \\"aarch64\\" end }",
                 "local function shell_quote(value)",
                 "    return \"'\" .. value:gsub(\"'\", \"'\\\\''\") .. \"'\"",
                 "end",
