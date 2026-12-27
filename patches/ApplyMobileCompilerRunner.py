@@ -173,11 +173,30 @@ method = r'''    private async Task BuildRom()
             if (!File.Exists(script))
                 throw new FileNotFoundException("O script selecionado não existe após a extração. Extraia novamente o ZIP e tente de novo.", script);
 
-            string workingDirectory = Path.GetDirectoryName(script) ?? Path.GetFullPath(destination);
-            if (!Directory.Exists(workingDirectory))
+            // Scan the complete extracted ZIP tree. Resolve the repository root
+            // by walking upward from the chosen Lua entrypoint until build_tools
+            // is found; this supports ZIPs with a wrapper folder such as s2disasm-master/.
+            string scriptDirectory = Path.GetDirectoryName(script) ?? Path.GetFullPath(destination);
+            string workingDirectory = scriptDirectory;
+            string? repositoryRoot = null;
+            DirectoryInfo? probe = new DirectoryInfo(scriptDirectory);
+            while (probe != null)
             {
-                // Avoid Process.Start failing with the opaque "No such file or directory"
-                // message for a stale/malformed working directory.
+                if (Directory.Exists(Path.Combine(probe.FullName, "build_tools")))
+                {
+                    repositoryRoot = probe.FullName;
+                    break;
+                }
+                probe = probe.Parent;
+            }
+
+            if (repositoryRoot != null)
+            {
+                workingDirectory = repositoryRoot;
+                Console.WriteLine("[LuaBuild] Raiz da decomp encontrada: " + repositoryRoot);
+            }
+            else if (!Directory.Exists(workingDirectory))
+            {
                 workingDirectory = Path.GetFullPath(destination);
                 if (!Directory.Exists(workingDirectory))
                     throw new DirectoryNotFoundException("A pasta extraída da decomp não existe: " + workingDirectory);
