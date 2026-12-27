@@ -394,7 +394,7 @@ jobs:
               tree = ET.parse(manifest_path)
               root = tree.getroot()
           else:
-              root = ET.Element("manifest", {"xmlns:android": android_ns})
+              root = ET.Element("manifest")
               tree = ET.ElementTree(root)
           application = root.find("application")
           if application is None:
