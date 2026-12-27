@@ -15,7 +15,7 @@ rep('"startpositions", StringComparison.OrdinalIgnoreCase)))', '"startpositions"
 
 rep('RingArt.Load(project.ConfigPath);', 'RingArt.Load(project.ConfigPath);\n        _markerLevel = level; _held = null;')
 rep('modes.Add(MakeButton("Balde", ToggleLayoutFill));',
-    'modes.Add(MakeButton("Balde", ToggleLayoutFill));\n        modes.Add(MakeButton("Sonic/Anéis", CycleMarkerTool));')
+    'modes.Add(MakeButton("Balde", ToggleLayoutFill));\n        modes.Add(MakeButton("Ferramentas de objetos", CycleMarkerTool));')
 rep('if (_placingObject && _workspace.Mode == EditorMode.Objects)',
     '''if (_markerTool > 0 && _workspace.Mode == EditorMode.Objects)
             {
