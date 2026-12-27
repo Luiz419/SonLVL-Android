@@ -131,8 +131,14 @@ method = r'''    private async Task BuildRom()
                 .Where(p => Path.GetFileName(p).Equals("build.lua", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("buildS3Complete.lua", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("buildS3K.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("builds.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("builds3.lua", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(p).Equals("builds3complete.lua", StringComparison.OrdinalIgnoreCase)
                     || Path.GetFileName(p).Equals("compile.lua", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(p => Path.GetFileName(p).Equals("buildS3Complete.lua", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                // Keep the three S3/S&K variants visible in the picker; each one is a distinct profile.
+                .OrderBy(p => Path.GetFileName(p).Equals("builds3complete.lua", StringComparison.OrdinalIgnoreCase) ? 0
+                    : Path.GetFileName(p).Equals("builds3.lua", StringComparison.OrdinalIgnoreCase) ? 1
+                    : Path.GetFileName(p).Equals("builds.lua", StringComparison.OrdinalIgnoreCase) ? 2 : 3)
                 .Select(p => (Path: p, Runtime: "lua"))
                 .ToArray();
             var candidates = shellScripts.Concat(luaScripts).OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToArray();
