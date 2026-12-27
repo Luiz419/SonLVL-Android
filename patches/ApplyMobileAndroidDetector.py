@@ -15,7 +15,7 @@ block = r'''            // Android's uname can report "Linux"; force Android for
             {
                 string mobileDetectorText = await File.ReadAllTextAsync(mobileOsDetector);
                 const string lowercaseOsLine = "    raw_os_name = (raw_os_name):lower()";
-                const string androidOsLine = "    if SONLVL_MOBILE_ANDROID then raw_os_name = 'android' end\\n" + lowercaseOsLine;
+                const string androidOsLine = "    if SONLVL_MOBILE_ANDROID then raw_os_name = 'android' end\n" + lowercaseOsLine;
                 if (mobileDetectorText.Contains(lowercaseOsLine, StringComparison.Ordinal)
                     && !mobileDetectorText.Contains("if SONLVL_MOBILE_ANDROID then", StringComparison.Ordinal))
                 {
