@@ -39,30 +39,20 @@ segment = s[method_start:method_end]
 # em 32 unidades de tela, preservando a razão de aspecto.
 s1_scale = 'float s1SpriteScale = Math.Min(1f, 32f / Math.Max(1f, Math.Max((float)sprite.Width * DrawScale, (float)sprite.Height * DrawScale)));'
 if s1_scale not in segment:
-    # Compatível com os dois formatos de DrawObjects: pattern matching direto
-    # ou sprite resolvido por subtipo e validado em if (sprite is not null).
-    candidates = [
-        ("if (workspace.GetObjectSprite(item.Id) is IImage sprite)", "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"),
-        ("IImage? sprite = workspace.GetObjectSprite(item.Id, item.SubType);", "if (sprite is not null)"),
-        ("IImage sprite = workspace.GetObjectSprite(item.Id, item.SubType);", "if (sprite is not null)"),
-    ]
-    block_open = -1
-    for declaration, guard in candidates:
-        pos = segment.find(declaration)
-        if pos < 0:
-            continue
-        guard_pos = segment.find(guard, pos + len(declaration))
-        if guard_pos < 0:
-            continue
-        block_open = segment.find("{", guard_pos + len(guard))
-        if block_open >= 0:
-            break
+    # No código-base, sprite é obtido por pattern matching no próprio if.
+    # Encontra a abertura do bloco a partir dessa condição, sem exigir
+    # uma segunda ocorrência textual da condição (causa do erro na build 349).
+    declaration = "if (workspace.GetObjectSprite(item.Id) is IImage sprite)"
+    pos = segment.find(declaration)
+    if pos < 0:
+        raise SystemExit("Condição GetObjectSprite(item.Id) não encontrada no DrawObjects")
+    block_open = segment.find("{", pos + len(declaration))
     if block_open < 0:
-        raise SystemExit("Bloco de sprite (IImage/subtipo) não encontrado no DrawObjects")
+        raise SystemExit("Abertura do bloco de sprite não encontrada no DrawObjects")
     segment = segment[:block_open + 1] + "\\n                " + s1_scale + segment[block_open + 1:]
 
-# Ajusta ambas as dimensões respeitando se a variável é declarada neste ponto
-# (float spriteWidth) ou já foi declarada antes (spriteHeight).
+# Ajusta dimensões: substitui o Clamp atual por fator proporcional, preservando
+# o tamanho normal dos sprites nos outros jogos.
 for dimension in ("Width", "Height"):
     expression = f'workspace.ObjectLayoutFormat == "S1" ? Math.Max(1f, (float)sprite.{dimension} * DrawScale * s1SpriteScale) : Math.Max(1f, (float)sprite.{dimension} * ObjectScale)'
     pattern = re.compile(rf'(?P<prefix>\\b(?:float\\s+)?sprite{dimension}\\s*=\\s*)[^;]+;')
