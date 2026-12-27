@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Workflow prerequisite: Lua 5.4 ARM64 is compiled and packaged before this patch runs.
+# CI verifies the ELF interpreter and PIE type before packaging it.
 """Install the integrated Sonic 1 AS/Lua ARM64 ROM build runner."""
 from pathlib import Path
 
