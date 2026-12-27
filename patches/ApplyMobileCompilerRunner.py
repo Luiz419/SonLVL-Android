@@ -101,14 +101,7 @@ method = r'''    private async Task BuildRom()
             if (args is null) return;
 
             bool confirm = await DisplayAlert("Compilar localmente",
-                $"Decomp extraída em:
-{destination}
-
-Script:
-{Path.GetRelativePath(destination, script)}
-Argumentos: {args}
-
-Será executado por /system/bin/sh. A pasta data do projeto fica em /storage/emulated/0/SonLVL-Android/data.",
+                $"Decomp extraída em:\n{destination}\n\nScript:\n{Path.GetRelativePath(destination, script)}\nArgumentos: {args}\n\nSerá executado por /system/bin/sh. A pasta data do projeto fica em /storage/emulated/0/SonLVL-Android/data.",
                 "Compilar", "Cancelar");
             if (!confirm) return;
 
