@@ -320,6 +320,90 @@ jobs:
 
           echo "PROJECT=$PROJECT" >> $GITHUB_ENV
 
+      - name: Build Lua 5.4.8 ARM64 Android executable
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "Android SDK root não foi definido."
+            exit 1
+          fi
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          "$SDKMANAGER" "ndk;29.0.14206865"
+          NDK="$SDK_ROOT/ndk/29.0.14206865"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          if [ ! -x "$CC" ]; then
+            echo "Compiler NDK ARM64 não encontrado: $CC"
+            exit 1
+          fi
+
+          LUA_TARBALL="$RUNNER_TEMP/lua-5.4.8.tar.gz"
+          curl --fail --location --retry 3 --output "$LUA_TARBALL" "https://www.lua.org/ftp/lua-5.4.8.tar.gz"
+          echo "4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae  $LUA_TARBALL" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/lua-android-src"
+          tar -xzf "$LUA_TARBALL" -C "$RUNNER_TEMP/lua-android-src"
+          cd "$RUNNER_TEMP/lua-android-src/lua-5.4.8/src"
+
+          mapfile -t LUA_SOURCES < <(find . -maxdepth 1 -type f -name '*.c' ! -name 'luac.c' ! -name 'onelua.c' ! -name 'ltests.c' | sort)
+          if [ "${#LUA_SOURCES[@]}" -lt 30 ]; then
+            echo "Lista de fontes Lua incompleta: ${#LUA_SOURCES[@]}"
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$PROJECT")"
+          LUA_OUTPUT="$PROJECT_DIR/Platforms/Android/jniLibs/arm64-v8a/liblua.so"
+          mkdir -p "$(dirname "$LUA_OUTPUT")"
+          "$CC" -O2 -fPIE -pie -DLUA_USE_LINUX -Wl,-z,max-page-size=16384 -I. "${LUA_SOURCES[@]}" -lm -ldl -o "$LUA_OUTPUT"
+          chmod 755 "$LUA_OUTPUT"
+
+          file "$LUA_OUTPUT"
+          readelf -h "$LUA_OUTPUT" | grep -E "Class:.*ELF64|Machine:.*AArch64"
+          readelf -l "$LUA_OUTPUT" | grep -F "/system/bin/linker64"
+          readelf -h "$LUA_OUTPUT" | grep -E "Type:.*DYN"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          import os
+
+          project = Path(os.environ["PROJECT"])
+          if not project.is_absolute():
+              project = Path(os.environ["GITHUB_WORKSPACE"]) / project
+          project = project.resolve()
+          project_dir = project.parent
+          native_rel = "Platforms/Android/jniLibs/arm64-v8a/liblua.so"
+          csproj = project.read_text(encoding="utf-8")
+          if 'AndroidNativeLibrary Include="' + native_rel + '"' not in csproj:
+              item_group = f"""
+            <ItemGroup>
+              <AndroidNativeLibrary Include="{native_rel}">
+                <Abi>arm64-v8a</Abi>
+              </AndroidNativeLibrary>
+              <AndroidNativeLibraryNoJniPreload Include="{native_rel}" />
+            </ItemGroup>
+          """
+              if "</Project>" not in csproj:
+                  raise SystemExit("Fechamento </Project> não encontrado no csproj.")
+              project.write_text(csproj.replace("</Project>", item_group + "\n</Project>"), encoding="utf-8")
+
+          manifest_path = project_dir / "Platforms" / "Android" / "AndroidManifest.xml"
+          manifest_path.parent.mkdir(parents=True, exist_ok=True)
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          if manifest_path.exists():
+              tree = ET.parse(manifest_path)
+              root = tree.getroot()
+          else:
+              root = ET.Element("manifest")
+              tree = ET.ElementTree(root)
+          application = root.find("application")
+          if application is None:
+              application = ET.SubElement(root, "application")
+          application.set("{" + android_ns + "}extractNativeLibs", "true")
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+          print("Lua ARM64 empacotado no nativeLibraryDir; extractNativeLibs=true configurado.")
+          PY
+
       - name: Install SVG converter
         run: |
           sudo apt-get update
@@ -563,6 +647,7 @@ jobs:
           python3 patches/ApplyConfig.py
           python3 patches/ApplyCompilarRom.py
           python3 patches/ApplyMobileCompilerRunner.py
+          python3 patches/ApplySonic1AndroidRomBuild.py
           python3 patches/ApplySpriteVisualFixes.py
 
       - name: Build APK
