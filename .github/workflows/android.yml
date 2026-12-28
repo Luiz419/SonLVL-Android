@@ -345,7 +345,7 @@ jobs:
           tar -xzf "$LUA_TARBALL" -C "$RUNNER_TEMP/lua-android-src"
           cd "$RUNNER_TEMP/lua-android-src/lua-5.4.8/src"
 
-          mapfile -t LUA_SOURCES < <(find . -maxdepth 1 -type f -name '*.c' ! -name 'lua.c' ! -name 'luac.c' ! -name 'onelua.c' ! -name 'ltests.c' | sort)
+          mapfile -t LUA_SOURCES < <(find . -maxdepth 1 -type f -name '*.c' ! -name 'luac.c' ! -name 'onelua.c' ! -name 'ltests.c' | sort)
           if [ "${#LUA_SOURCES[@]}" -lt 25 ]; then
             echo "Lista de fontes Lua incompleta: ${#LUA_SOURCES[@]}"
             exit 1
@@ -354,12 +354,14 @@ jobs:
           PROJECT_DIR="$(dirname "$PROJECT")"
           LUA_OUTPUT="$PROJECT_DIR/Platforms/Android/jniLibs/arm64-v8a/liblua.so"
           mkdir -p "$(dirname "$LUA_OUTPUT")"
-          "$CC" -O2 -fPIC -shared -DLUA_USE_LINUX -Wl,-z,max-page-size=16384 -I. "${LUA_SOURCES[@]}" -lm -ldl -o "$LUA_OUTPUT"
+          "$CC" -O2 -fPIE -pie -DLUA_USE_LINUX -Wl,-z,max-page-size=16384 -I. "${LUA_SOURCES[@]}" -lm -ldl -o "$LUA_OUTPUT"
           chmod 755 "$LUA_OUTPUT"
 
           file "$LUA_OUTPUT"
           readelf -h "$LUA_OUTPUT" | grep -E "Class:.*ELF64|Machine:.*AArch64"
           readelf -h "$LUA_OUTPUT" | grep -E "Type:.*DYN"
+          readelf -l "$LUA_OUTPUT" | grep -F "/system/bin/linker64"
+          echo "Lua Android ARM64 executable (PIE) built for Process.Start."
 
           python3 - <<'PY'
           from pathlib import Path
