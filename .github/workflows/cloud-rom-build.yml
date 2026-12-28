@@ -1,0 +1,90 @@
+name: Cloud ROM Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repository:
+        description: Public Git repository containing the Sonic decompilation source
+        required: true
+        type: string
+      source_ref:
+        description: Branch, tag, or commit to compile
+        required: true
+        default: main
+        type: string
+      profile:
+        description: Target game profile
+        required: true
+        type: choice
+        options:
+          - Sonic1
+          - Sonic2
+          - Sonic3
+          - Sonic3K
+      build_script:
+        description: Build script relative to the source repository
+        required: true
+        default: build.lua
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compile-rom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Prepare Linux build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git lua5.4 lua-filesystem lua-socket make gcc g++ python3
+
+      - name: Checkout the selected decompilation
+        env:
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          set -euo pipefail
+          case "$SOURCE_REPOSITORY" in
+            https://github.com/*) ;;
+            *) echo "Only HTTPS GitHub repositories are accepted."; exit 2 ;;
+          esac
+          git clone --depth 1 --branch "$SOURCE_REF" "$SOURCE_REPOSITORY" source
+          git -C source rev-parse HEAD | tee source-commit.txt
+
+      - name: Compile ROM
+        env:
+          PROFILE: ${{ inputs.profile }}
+          BUILD_SCRIPT: ${{ inputs.build_script }}
+        run: |
+          set -euo pipefail
+          cd source
+          case "$BUILD_SCRIPT" in
+            *.lua) ;;
+            *) echo "Build script must be a Lua file."; exit 2 ;;
+          esac
+          test -f "$BUILD_SCRIPT" || { echo "Build script not found: $BUILD_SCRIPT"; exit 2; }
+          echo "Selected profile: $PROFILE"
+          echo "Build script: $BUILD_SCRIPT"
+          lua "$BUILD_SCRIPT" 2>&1 | tee ../build.log
+
+      - name: Collect ROM outputs
+        if: always()
+        run: |
+          mkdir -p result
+          find source -type f \( -iname '*.bin' -o -iname '*.md' -o -iname '*.log' \) -size +0c -exec cp --parents {} result/ \; 2>/dev/null || true
+          cp build.log result/ 2>/dev/null || true
+          cp source-commit.txt result/ 2>/dev/null || true
+          if ! find result -type f -iname '*.bin' | grep -q .; then
+            echo "No ROM .bin output was detected. See build.log for diagnostics." > result/NO_ROM_OUTPUT.txt
+          fi
+
+      - name: Upload ROM and build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SonLVL-Cloud-ROM-${{ inputs.profile }}-${{ github.run_id }}
+          path: result/
+          if-no-files-found: warn
+          retention-days: 7
