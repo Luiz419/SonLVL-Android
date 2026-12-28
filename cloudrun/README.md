@@ -1,39 +1,64 @@
 # SonLVL Cloud ROM Build — Cloud Run Jobs
 
-This worker invokes the upstream Lua ROM-build scripts against a public Sonic Retro disassembly source. It does not bundle copyrighted game ROMs or source assets into the Android APK.
+This worker runs the upstream Lua build scripts in a Linux container and collects
+the ROM and diagnostics. It does not embed copyrighted game ROMs or source assets
+in the Android APK; the public disassembly is fetched at runtime.
 
 ## Profiles
 
-| Profile | Official source | Build script | Expected output |
-|---|---|---|---|
-| Sonic1 | `sonicretro/s1disasm` | `build.lua` | profile-dependent BIN outputs |
+| Profile | Upstream source | Script | Expected ROM |
+| --- | --- | --- | --- |
 | Sonic2 | `sonicretro/s2disasm` | `build.lua` | `s2built.bin` |
 | Sonic3 | `sonicretro/skdisasm` | `buildS3.lua` | `s3built.bin` |
-| SonicSK | `sonicretro/skdisasm` | `buildSK.lua` | `skbuilt.bin` |
 | Sonic3K | `sonicretro/skdisasm` | `buildS3Complete.lua` | `sonic3k.bin` |
 
-The workflow selects the official repository automatically for each profile. A public GitHub repository override is optional and intended for forks or testing; a script override is also optional. Sonic3K is the combined Sonic 3 & Knuckles build; SonicSK builds standalone Sonic & Knuckles.
+Sonic3K means the combined Sonic 3 & Knuckles build. The upstream skdisasm also
+has a separate `buildSK.lua` script to generate `skbuilt.bin`; it is not a
+separate app profile yet.
 
-## Environment
+## Required environment variables
 
-- `PROFILE`: one of `Sonic1`, `Sonic2`, `Sonic3`, `SonicSK`, `Sonic3K`.
-- `SOURCE_REPOSITORY`: optional public GitHub URL; defaults according to profile.
-- `SOURCE_REF`: source branch/tag/commit; defaults to `master`.
-- `BUILD_SCRIPT`: optional Lua build-script override.
-- `OUTPUT_DIR`: destination directory (default `/workspace/output`).
+- `SOURCE_REPOSITORY`: HTTPS GitHub repository containing the disassembly.
+- `SOURCE_REF`: branch, tag, or commit (default `main`).
+- `PROFILE`: `Sonic1`, `Sonic2`, `Sonic3`, or `Sonic3K`.
+- `BUILD_SCRIPT`: optional Lua script override; must be relative to checkout.
+- `OUTPUT_DIR`: output directory (default `/workspace/output`).
 
-## Local run
+## Build and test locally
 
 ```sh
 docker build -t sonlvl-cloud-rom ./cloudrun
-docker run --rm -e PROFILE=Sonic2 -e SOURCE_REF=master \
-  -v "$PWD/output:/workspace/output" sonlvl-cloud-rom
+docker run --rm \
+  -e SOURCE_REPOSITORY=https://github.com/sonicretro/s2disasm \
+  -e SOURCE_REF=master -e PROFILE=Sonic2 \
+  -v "$PWD/output:/workspace/output" \
+  sonlvl-cloud-rom
 ```
 
-The script validates source selection, expected upstream tool presence/architecture/dependencies, then requires the exact non-empty ROM output for S2/S3/S&K/S3K. Diagnostics include the resolved source commit and build log.
+Use `https://github.com/sonicretro/skdisasm` with `Sonic3` or `Sonic3K`
+for the respective builds. A successful run must produce the exact non-empty
+output named for the selected profile; arbitrary BIN files are not accepted as
+proof that the requested ROM was built.
 
-## Deployment notes and verification
+## Cloud Run Jobs deployment notes
 
-Cloud Run Jobs have ephemeral storage. A production integration should upload outputs and logs to a private Cloud Storage bucket and return a short-lived signed URL; never place cloud credentials or GitHub tokens in the APK.
+Deploy this image as a Cloud Run Job and configure the environment variables.
+The task's output directory is ephemeral; production integration should upload
+the ROM and logs to a private Cloud Storage bucket and return a short-lived
+signed URL. Never place cloud credentials or GitHub tokens in the APK.
 
-The worker provisions Lua 5.3 and native build dependencies. Upstream scripts handle data generation, PCM/DAC/audio, assembly, compression, and ROM header/checksum processing. **This integration is not considered verified until each target's clean end-to-end build succeeds in Actions.** An artifact with an arbitrary BIN or a passing preflight alone is not evidence of successful ROM compilation.
+## Toolchain notes and limitations
+
+The upstream scripts are responsible for data generation, audio/PCM/DAC
+conversion, assembly, compression, and header/checksum finalization. The image
+installs Lua, CMake, make, GCC/G++, and standard Linux runtime packages needed
+by the upstream tool bundle. Native assembler and p2bin executables are supplied
+by the selected upstream checkout, and the S2 script may compile its Saxman
+utility from its bundled source.
+
+The worker performs runtime checks and retains build logs, but this repository
+has not yet run successful end-to-end clean builds for every profile in CI.
+The first build against each upstream revision should be considered a
+verification run; report missing tools, architecture/library issues, or source
+script failures from the attached log rather than presenting a profile as
+certified.
