@@ -22,7 +22,7 @@ on:
           - Sonic3
           - Sonic3K
       build_script:
-        description: Optional Lua script override. Leave empty to use the profile's known default.
+        description: Optional Lua script override. Leave empty to use the profile's upstream script.
         required: false
         default: ""
         type: string
@@ -35,11 +35,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Install toolchain dependencies
+      - name: Install Lua runtimes and build dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y git lua5.3 lua-filesystem lua-socket make gcc g++ python3
+          sudo apt-get install -y git lua5.3 lua5.4 lua-filesystem lua-socket make gcc g++ python3 ca-certificates
 
       - name: Checkout selected disassembly
         env:
@@ -74,9 +74,15 @@ jobs:
           esac
           if [[ -z "$BUILD_SCRIPT" ]]; then
             case "$PROFILE" in
-              Sonic1|Sonic2) BUILD_SCRIPT="build.lua" ;;
-              Sonic3) BUILD_SCRIPT="buildS3.lua" ;;
-              Sonic3K) BUILD_SCRIPT="buildS3Complete.lua" ;;
+              Sonic1) BUILD_SCRIPT="build.lua"; LUA_BIN="lua5.3" ;;
+              Sonic2) BUILD_SCRIPT="build.lua"; LUA_BIN="lua5.3" ;;
+              Sonic3) BUILD_SCRIPT="buildS3.lua"; LUA_BIN="lua5.4" ;;
+              Sonic3K) BUILD_SCRIPT="buildS3Complete.lua"; LUA_BIN="lua5.4" ;;
+            esac
+          else
+            case "$PROFILE" in
+              Sonic1|Sonic2) LUA_BIN="lua5.3" ;;
+              Sonic3|Sonic3K) LUA_BIN="lua5.4" ;;
             esac
           fi
           case "$BUILD_SCRIPT" in
@@ -89,13 +95,15 @@ jobs:
           fi
           cd source
           test -f "$BUILD_SCRIPT" || { echo "::error::Build script not found: $BUILD_SCRIPT"; exit 2; }
+          export BUILD_TOOLS_DIR="${BUILD_TOOLS_DIR:-build_tools}"
           echo "Profile: $PROFILE"
           echo "Source ref resolved to: $(git rev-parse HEAD)"
           echo "Build script: $BUILD_SCRIPT"
-          echo "Lua version: $(lua5.3 -v)"
-          echo "Available profile scripts:"
+          echo "Lua runtime: $("$LUA_BIN" -v)"
+          echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
+          echo "Profile scripts available:"
           ls -1 build*.lua 2>/dev/null || true
-          lua5.3 "$BUILD_SCRIPT" 2>&1 | tee ../build.log
+          "$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee ../build.log
 
       - name: Collect ROMs and diagnostics
         if: always()
