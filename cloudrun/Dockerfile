@@ -2,7 +2,7 @@ FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git lua5.4 lua-filesystem lua-socket make gcc g++ python3 ca-certificates \
+    git lua5.3 lua-filesystem lua-socket make gcc g++ python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace

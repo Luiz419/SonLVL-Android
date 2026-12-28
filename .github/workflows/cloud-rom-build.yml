@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       source_repository:
-        description: Public Git repository containing the Sonic decompilation source
+        description: Public GitHub repository with the Sonic disassembly
         required: true
         type: string
       source_ref:
-        description: Branch, tag, or commit to compile
+        description: Branch, tag, or commit SHA
         required: true
         default: main
         type: string
@@ -22,7 +22,7 @@ on:
           - Sonic3
           - Sonic3K
       build_script:
-        description: Build script relative to the source repository
+        description: Build Lua script path (Sonic Retro repos usually use build.lua)
         required: true
         default: build.lua
         type: string
@@ -35,52 +35,77 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Prepare Linux build tools
+      - name: Install toolchain dependencies
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y git lua5.4 lua-filesystem lua-socket make gcc g++ python3
+          sudo apt-get install -y git lua5.3 lua-filesystem lua-socket make gcc g++ python3
 
-      - name: Checkout the selected decompilation
+      - name: Checkout selected disassembly
         env:
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
-          case "$SOURCE_REPOSITORY" in
-            https://github.com/*) ;;
-            *) echo "Only HTTPS GitHub repositories are accepted."; exit 2 ;;
-          esac
-          git clone --depth 1 --branch "$SOURCE_REF" "$SOURCE_REPOSITORY" source
+          if [[ ! "$SOURCE_REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]]; then
+            echo "::error::Only a public GitHub repository URL is accepted."
+            exit 2
+          fi
+          if [[ -z "$SOURCE_REF" ]]; then
+            echo "::error::source_ref cannot be empty."
+            exit 2
+          fi
+          git init source
+          git -C source remote add origin "$SOURCE_REPOSITORY"
+          git -C source fetch --depth 1 origin "$SOURCE_REF"
+          git -C source checkout --detach FETCH_HEAD
           git -C source rev-parse HEAD | tee source-commit.txt
+          git -C source submodule update --init --recursive
 
-      - name: Compile ROM
+      - name: Validate and run profile build
         env:
           PROFILE: ${{ inputs.profile }}
           BUILD_SCRIPT: ${{ inputs.build_script }}
         run: |
           set -euo pipefail
-          cd source
+          case "$PROFILE" in
+            Sonic1|Sonic2|Sonic3|Sonic3K) ;;
+            *) echo "::error::Unsupported profile: $PROFILE"; exit 2 ;;
+          esac
           case "$BUILD_SCRIPT" in
             *.lua) ;;
-            *) echo "Build script must be a Lua file."; exit 2 ;;
+            *) echo "::error::Build script must be a Lua file."; exit 2 ;;
           esac
-          test -f "$BUILD_SCRIPT" || { echo "Build script not found: $BUILD_SCRIPT"; exit 2; }
-          echo "Selected profile: $PROFILE"
+          if [[ "$BUILD_SCRIPT" = /* || "$BUILD_SCRIPT" == *".."* ]]; then
+            echo "::error::Build script must be a relative path inside the source checkout."
+            exit 2
+          fi
+          cd source
+          test -f "$BUILD_SCRIPT" || { echo "::error::Build script not found: $BUILD_SCRIPT"; exit 2; }
+          echo "Profile: $PROFILE"
+          echo "Source ref resolved to: $(git rev-parse HEAD)"
           echo "Build script: $BUILD_SCRIPT"
-          lua "$BUILD_SCRIPT" 2>&1 | tee ../build.log
+          lua5.3 "$BUILD_SCRIPT" 2>&1 | tee ../build.log
 
-      - name: Collect ROM outputs
+      - name: Collect ROMs and diagnostics
         if: always()
         run: |
+          set -euo pipefail
           mkdir -p result
-          find source -type f \( -iname '*.bin' -o -iname '*.md' -o -iname '*.log' \) -size +0c -exec cp --parents {} result/ \; 2>/dev/null || true
-          cp build.log result/ 2>/dev/null || true
-          cp source-commit.txt result/ 2>/dev/null || true
-          if ! find result -type f -iname '*.bin' | grep -q .; then
-            echo "No ROM .bin output was detected. See build.log for diagnostics." > result/NO_ROM_OUTPUT.txt
+          if [[ -d source ]]; then
+            find source -type f -iname '*.bin' -size +0c -print0 |
+              while IFS= read -r -d '' file; do
+                mkdir -p "result/$(dirname "${file#source/}")"
+                cp "$file" "result/${file#source/}"
+              done
+          fi
+          [[ ! -f build.log ]] || cp build.log result/
+          [[ ! -f source-commit.txt ]] || cp source-commit.txt result/
+          if ! find result -type f -iname '*.bin' -size +0c | grep -q .; then
+            printf 'No non-empty ROM .bin was generated. Inspect build.log and source-commit.txt.\n' > result/NO_ROM_OUTPUT.txt
           fi
 
-      - name: Upload ROM and build diagnostics
+      - name: Upload ROM and build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
