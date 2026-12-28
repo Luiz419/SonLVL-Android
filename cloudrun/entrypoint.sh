@@ -4,7 +4,6 @@ set -euo pipefail
 : "${SOURCE_REPOSITORY:?Set SOURCE_REPOSITORY to an HTTPS GitHub URL}"
 : "${SOURCE_REF:=main}"
 : "${PROFILE:?Set PROFILE to Sonic1, Sonic2, Sonic3, or Sonic3K}"
-: "${BUILD_SCRIPT:=build.lua}"
 : "${OUTPUT_DIR:=/workspace/output}"
 
 if [[ ! "$SOURCE_REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]]; then
@@ -12,7 +11,10 @@ if [[ ! "$SOURCE_REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_
   exit 2
 fi
 case "$PROFILE" in
-  Sonic1|Sonic2|Sonic3|Sonic3K) ;;
+  Sonic1) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; LUA_BIN="lua5.3" ;;
+  Sonic2) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; LUA_BIN="lua5.3" ;;
+  Sonic3) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3.lua}"; LUA_BIN="lua5.4" ;;
+  Sonic3K) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3Complete.lua}"; LUA_BIN="lua5.4" ;;
   *) echo "Unsupported PROFILE: $PROFILE" >&2; exit 2 ;;
 esac
 case "$BUILD_SCRIPT" in
@@ -25,6 +27,7 @@ if [[ "$BUILD_SCRIPT" = /* || "$BUILD_SCRIPT" == *".."* ]]; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
+rm -rf /workspace/source
 git init /workspace/source
 git -C /workspace/source remote add origin "$SOURCE_REPOSITORY"
 git -C /workspace/source fetch --depth 1 origin "$SOURCE_REF"
@@ -34,10 +37,13 @@ git -C /workspace/source submodule update --init --recursive
 
 cd /workspace/source
 test -f "$BUILD_SCRIPT" || { echo "Build script not found: $BUILD_SCRIPT" >&2; exit 2; }
+export BUILD_TOOLS_DIR="${BUILD_TOOLS_DIR:-build_tools}"
 echo "Profile: $PROFILE"
 echo "Source commit: $(git rev-parse HEAD)"
-echo "Starting build with Lua 5.3: $BUILD_SCRIPT"
-lua5.3 "$BUILD_SCRIPT" 2>&1 | tee "$OUTPUT_DIR/build.log"
+echo "Build script: $BUILD_SCRIPT"
+echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
+echo "Lua runtime: $("$LUA_BIN" -v)"
+"$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee "$OUTPUT_DIR/build.log"
 
 find /workspace/source -type f -iname '*.bin' -size +0c -print0 |
   while IFS= read -r -d '' file; do
