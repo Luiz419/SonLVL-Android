@@ -41,6 +41,24 @@ cd /workspace/source
 test -f "$BUILD_SCRIPT" || { echo "Build script not found: $BUILD_SCRIPT" >&2; exit 2; }
 export BUILD_TOOLS_DIR="${BUILD_TOOLS_DIR:-build_tools}"
 LUA_BIN="lua5.3"
+
+# The upstream ASM and p2bin tools are distributed in the source tree. Check
+# their presence early so missing native toolchains are reported clearly.
+case "$PROFILE" in
+  Sonic2|Sonic3|Sonic3K)
+    if [[ "$(uname -m)" != "x86_64" ]]; then
+      echo "This worker currently supports x86_64 Linux upstream tool bundles; detected $(uname -m)." >&2
+      exit 2
+    fi
+    for tool in asl p2bin; do
+      if [[ ! -x "$BUILD_TOOLS_DIR/Linux-x86_64/$tool" ]]; then
+        echo "Required upstream tool missing or not executable: $BUILD_TOOLS_DIR/Linux-x86_64/$tool" >&2
+        echo "Confirm the selected source checkout includes its Linux-x86_64 build_tools bundle." >&2
+        exit 2
+      fi
+    done
+    ;;
+esac
 echo "Profile: $PROFILE"
 echo "Source commit: $(git rev-parse HEAD)"
 echo "Build script: $BUILD_SCRIPT"
