@@ -72,19 +72,17 @@ jobs:
             Sonic1|Sonic2|Sonic3|Sonic3K) ;;
             *) echo "::error::Unsupported profile: $PROFILE"; exit 2 ;;
           esac
+          case "$PROFILE" in
+            Sonic1) DEFAULT_SCRIPT="build.lua"; EXPECTED_ROM="" ;;
+            Sonic2) DEFAULT_SCRIPT="build.lua"; EXPECTED_ROM="s2built.bin" ;;
+            Sonic3) DEFAULT_SCRIPT="buildS3.lua"; EXPECTED_ROM="s3built.bin" ;;
+            Sonic3K) DEFAULT_SCRIPT="buildS3Complete.lua"; EXPECTED_ROM="sonic3k.bin" ;;
+          esac
           if [[ -z "$BUILD_SCRIPT" ]]; then
-            case "$PROFILE" in
-              Sonic1) BUILD_SCRIPT="build.lua"; LUA_BIN="lua5.3" ;;
-              Sonic2) BUILD_SCRIPT="build.lua"; LUA_BIN="lua5.3" ;;
-              Sonic3) BUILD_SCRIPT="buildS3.lua"; LUA_BIN="lua5.4" ;;
-              Sonic3K) BUILD_SCRIPT="buildS3Complete.lua"; LUA_BIN="lua5.4" ;;
-            esac
-          else
-            case "$PROFILE" in
-              Sonic1|Sonic2) LUA_BIN="lua5.3" ;;
-              Sonic3|Sonic3K) LUA_BIN="lua5.4" ;;
-            esac
+            BUILD_SCRIPT="$DEFAULT_SCRIPT"
           fi
+          # Sonic Retro's s2disasm and skdisasm Lua scripts require Lua 5.3.
+          LUA_BIN="lua5.3"
           case "$BUILD_SCRIPT" in
             *.lua) ;;
             *) echo "::error::Build script must be a Lua file."; exit 2 ;;
@@ -99,11 +97,17 @@ jobs:
           echo "Profile: $PROFILE"
           echo "Source ref resolved to: $(git rev-parse HEAD)"
           echo "Build script: $BUILD_SCRIPT"
-          echo "Lua runtime: $("$LUA_BIN" -v)"
+          echo "Lua runtime: $(" $LUA_BIN" -v)"
           echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
-          echo "Profile scripts available:"
           ls -1 build*.lua 2>/dev/null || true
           "$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee ../build.log
+          if [[ -n "$EXPECTED_ROM" ]]; then
+            test -s "$EXPECTED_ROM" || {
+              echo "::error::Expected ROM '$EXPECTED_ROM' was not generated for profile $PROFILE."
+              exit 3
+            }
+            printf '%s\n' "$EXPECTED_ROM" > ../expected-rom.txt
+          fi
 
       - name: Collect ROMs and diagnostics
         if: always()
@@ -111,11 +115,20 @@ jobs:
           set -euo pipefail
           mkdir -p result
           if [[ -d source ]]; then
-            find source -type f -iname '*.bin' -size +0c -print0 |
-              while IFS= read -r -d '' file; do
-                mkdir -p "result/$(dirname "${file#source/}")"
-                cp "$file" "result/${file#source/}"
-              done
+            if [[ -f expected-rom.txt ]]; then
+              rom="$(cat expected-rom.txt)"
+              if [[ -s "source/$rom" ]]; then
+                cp "source/$rom" "result/$rom"
+              else
+                printf 'Expected ROM missing or empty: %s\n' "$rom" > result/NO_ROM_OUTPUT.txt
+              fi
+            else
+              find source -type f -iname '*.bin' -size +0c -print0 |
+                while IFS= read -r -d '' file; do
+                  mkdir -p "result/$(dirname "${file#source/}")"
+                  cp "$file" "result/${file#source/}"
+                done
+            fi
           fi
           [[ ! -f build.log ]] || cp build.log result/
           [[ ! -f source-commit.txt ]] || cp source-commit.txt result/
