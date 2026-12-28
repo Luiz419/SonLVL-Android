@@ -10,13 +10,15 @@ if [[ ! "$SOURCE_REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_
   echo "Only public GitHub repository URLs are accepted." >&2
   exit 2
 fi
+
 case "$PROFILE" in
-  Sonic1) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; LUA_BIN="lua5.3" ;;
-  Sonic2) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; LUA_BIN="lua5.3" ;;
-  Sonic3) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3.lua}"; LUA_BIN="lua5.4" ;;
-  Sonic3K) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3Complete.lua}"; LUA_BIN="lua5.4" ;;
+  Sonic1) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; EXPECTED_ROM="" ;;
+  Sonic2) BUILD_SCRIPT="${BUILD_SCRIPT:-build.lua}"; EXPECTED_ROM="s2built.bin" ;;
+  Sonic3) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3.lua}"; EXPECTED_ROM="s3built.bin" ;;
+  Sonic3K) BUILD_SCRIPT="${BUILD_SCRIPT:-buildS3Complete.lua}"; EXPECTED_ROM="sonic3k.bin" ;;
   *) echo "Unsupported PROFILE: $PROFILE" >&2; exit 2 ;;
 esac
+
 case "$BUILD_SCRIPT" in
   *.lua) ;;
   *) echo "BUILD_SCRIPT must be a Lua script." >&2; exit 2 ;;
@@ -38,18 +40,28 @@ git -C /workspace/source submodule update --init --recursive
 cd /workspace/source
 test -f "$BUILD_SCRIPT" || { echo "Build script not found: $BUILD_SCRIPT" >&2; exit 2; }
 export BUILD_TOOLS_DIR="${BUILD_TOOLS_DIR:-build_tools}"
+LUA_BIN="lua5.3"
 echo "Profile: $PROFILE"
 echo "Source commit: $(git rev-parse HEAD)"
 echo "Build script: $BUILD_SCRIPT"
+echo "Expected ROM: ${EXPECTED_ROM:-profile-specific output}"
 echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
-echo "Lua runtime: $("$LUA_BIN" -v)"
+"$LUA_BIN" -v
 "$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee "$OUTPUT_DIR/build.log"
 
-find /workspace/source -type f -iname '*.bin' -size +0c -print0 |
-  while IFS= read -r -d '' file; do
-    mkdir -p "$OUTPUT_DIR/$(dirname "${file#/workspace/source/}")"
-    cp "$file" "$OUTPUT_DIR/${file#/workspace/source/}"
-  done
+if [[ -n "$EXPECTED_ROM" ]]; then
+  test -s "$EXPECTED_ROM" || {
+    echo "Build script finished but expected ROM '$EXPECTED_ROM' is missing or empty." | tee -a "$OUTPUT_DIR/build.log"
+    exit 3
+  }
+  cp "$EXPECTED_ROM" "$OUTPUT_DIR/$EXPECTED_ROM"
+else
+  find /workspace/source -type f -iname '*.bin' -size +0c -print0 |
+    while IFS= read -r -d '' file; do
+      mkdir -p "$OUTPUT_DIR/$(dirname "${file#/workspace/source/}")"
+      cp "$file" "$OUTPUT_DIR/${file#/workspace/source/}"
+    done
+fi
 
 if ! find "$OUTPUT_DIR" -type f -iname '*.bin' -size +0c | grep -q .; then
   echo "Build completed without a non-empty ROM .bin output." | tee -a "$OUTPUT_DIR/build.log"
