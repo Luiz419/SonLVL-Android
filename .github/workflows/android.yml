@@ -652,8 +652,10 @@ jobs:
           python3 patches/ApplyCompilarRom.py
           python3 patches/ApplyMobileCompilerRunner.py
           python3 patches/ApplySonic1AndroidRomBuild.py
-          python3 patches/ApplyRomBuildMulti.py
           python3 patches/ApplySpriteVisualFixes.py
+          python3 patches/ApplyRomBuildMulti.py
+          python3 patches/ApplyCorrecoesJogos.py
+          python3 patches/ApplySonic1LayoutTruncation.py
 
       - name: Build APK
         run: |
