@@ -156,6 +156,8 @@ jobs:
           file.write_text(text)
           print("LayoutCodec corrigido:", file)
           PY
+
+
       - name: Fix MAUI compile errors
         run: |
           python3 - <<'PY'
