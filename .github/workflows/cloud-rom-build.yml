@@ -97,7 +97,7 @@ jobs:
           echo "Profile: $PROFILE"
           echo "Source ref resolved to: $(git rev-parse HEAD)"
           echo "Build script: $BUILD_SCRIPT"
-          echo "Lua runtime: $(" $LUA_BIN" -v)"
+          echo "Lua runtime: $("$LUA_BIN" -v)"
           echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
           ls -1 build*.lua 2>/dev/null || true
           "$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee ../build.log
