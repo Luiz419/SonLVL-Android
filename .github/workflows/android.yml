@@ -157,8 +157,6 @@ jobs:
           print("LayoutCodec corrigido:", file)
           PY
 
-      - name: Fix Sonic 1 truncated Ending layout safely
-        run: python3 patches/ApplySonic1LayoutTruncation.py
 
       - name: Fix MAUI compile errors
         run: |
