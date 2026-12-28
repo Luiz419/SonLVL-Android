@@ -3,26 +3,28 @@ name: Cloud ROM Build
 on:
   workflow_dispatch:
     inputs:
-      source_repository:
-        description: Public GitHub repository with the Sonic disassembly
-        required: true
-        type: string
-      source_ref:
-        description: Branch, tag, or commit SHA
-        required: true
-        default: main
-        type: string
       profile:
-        description: Target game profile
+        description: Game target (source repository is selected automatically)
         required: true
         type: choice
         options:
           - Sonic1
           - Sonic2
           - Sonic3
+          - SonicSK
           - Sonic3K
+      source_repository:
+        description: Optional public GitHub source override (leave blank for official Sonic Retro repositories)
+        required: false
+        default: ""
+        type: string
+      source_ref:
+        description: Branch, tag, or commit SHA (official default is master)
+        required: true
+        default: master
+        type: string
       build_script:
-        description: Optional Lua script override. Leave empty to use the profile's upstream script.
+        description: Optional Lua script override; leave blank for the target's standard script
         required: false
         default: ""
         type: string
@@ -35,26 +37,40 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Install Lua runtimes and build dependencies
+      - name: Install upstream build dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y git lua5.3 lua5.4 lua-filesystem lua-socket make gcc g++ python3 ca-certificates
+          sudo apt-get install -y git lua5.3 lua5.4 lua-filesystem lua-socket make cmake gcc g++ python3 perl ca-certificates file binutils libc6 libstdc++6
 
-      - name: Checkout selected disassembly
+      - name: Resolve official source repository and validate inputs
+        id: source
         env:
-          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          PROFILE: ${{ inputs.profile }}
+          SOURCE_OVERRIDE: ${{ inputs.source_repository }}
           SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
-          if [[ ! "$SOURCE_REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]]; then
-            echo "::error::Only a public GitHub repository URL is accepted."
-            exit 2
+          case "$PROFILE" in
+            Sonic1) REPOSITORY="https://github.com/sonicretro/s1disasm" ;;
+            Sonic2) REPOSITORY="https://github.com/sonicretro/s2disasm" ;;
+            Sonic3|SonicSK|Sonic3K) REPOSITORY="https://github.com/sonicretro/skdisasm" ;;
+            *) echo "::error::Unknown profile: $PROFILE"; exit 2 ;;
+          esac
+          if [[ -n "$SOURCE_OVERRIDE" ]]; then REPOSITORY="$SOURCE_OVERRIDE"; fi
+          if [[ ! "$REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]]; then
+            echo "::error::Only public GitHub repository URLs are accepted."; exit 2
           fi
-          if [[ -z "$SOURCE_REF" ]]; then
-            echo "::error::source_ref cannot be empty."
-            exit 2
-          fi
+          if [[ -z "$SOURCE_REF" ]]; then echo "::error::source_ref cannot be empty."; exit 2; fi
+          echo "repository=$REPOSITORY" >> "$GITHUB_OUTPUT"
+          echo "ref=$SOURCE_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout selected disassembly
+        env:
+          SOURCE_REPOSITORY: ${{ steps.source.outputs.repository }}
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+        run: |
+          set -euo pipefail
           git init source
           git -C source remote add origin "$SOURCE_REPOSITORY"
           git -C source fetch --depth 1 origin "$SOURCE_REF"
@@ -62,85 +78,37 @@ jobs:
           git -C source rev-parse HEAD | tee source-commit.txt
           git -C source submodule update --init --recursive
 
-      - name: Validate and run profile build
+      - name: Run target ROM build
         env:
           PROFILE: ${{ inputs.profile }}
           BUILD_SCRIPT: ${{ inputs.build_script }}
+          SOURCE_REPOSITORY: ${{ steps.source.outputs.repository }}
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+          OUTPUT_DIR: /workspace/output
         run: |
           set -euo pipefail
-          case "$PROFILE" in
-            Sonic1|Sonic2|Sonic3|Sonic3K) ;;
-            *) echo "::error::Unsupported profile: $PROFILE"; exit 2 ;;
-          esac
-          case "$PROFILE" in
-            Sonic1) DEFAULT_SCRIPT="build.lua"; EXPECTED_ROM="" ;;
-            Sonic2) DEFAULT_SCRIPT="build.lua"; EXPECTED_ROM="s2built.bin" ;;
-            Sonic3) DEFAULT_SCRIPT="buildS3.lua"; EXPECTED_ROM="s3built.bin" ;;
-            Sonic3K) DEFAULT_SCRIPT="buildS3Complete.lua"; EXPECTED_ROM="sonic3k.bin" ;;
-          esac
-          if [[ -z "$BUILD_SCRIPT" ]]; then
-            BUILD_SCRIPT="$DEFAULT_SCRIPT"
-          fi
-          # Sonic Retro's s2disasm and skdisasm Lua scripts require Lua 5.3.
-          LUA_BIN="lua5.3"
-          case "$BUILD_SCRIPT" in
-            *.lua) ;;
-            *) echo "::error::Build script must be a Lua file."; exit 2 ;;
-          esac
-          if [[ "$BUILD_SCRIPT" = /* || "$BUILD_SCRIPT" == *".."* ]]; then
-            echo "::error::Build script must be a relative path inside the source checkout."
-            exit 2
-          fi
-          cd source
-          test -f "$BUILD_SCRIPT" || { echo "::error::Build script not found: $BUILD_SCRIPT"; exit 2; }
-          export BUILD_TOOLS_DIR="${BUILD_TOOLS_DIR:-build_tools}"
-          echo "Profile: $PROFILE"
-          echo "Source ref resolved to: $(git rev-parse HEAD)"
-          echo "Build script: $BUILD_SCRIPT"
-          echo "Lua runtime: $("$LUA_BIN" -v)"
-          echo "BUILD_TOOLS_DIR: $BUILD_TOOLS_DIR"
-          ls -1 build*.lua 2>/dev/null || true
-          "$LUA_BIN" "$BUILD_SCRIPT" 2>&1 | tee ../build.log
-          if [[ -n "$EXPECTED_ROM" ]]; then
-            test -s "$EXPECTED_ROM" || {
-              echo "::error::Expected ROM '$EXPECTED_ROM' was not generated for profile $PROFILE."
-              exit 3
-            }
-            printf '%s\n' "$EXPECTED_ROM" > ../expected-rom.txt
-          fi
+          mkdir -p /workspace
+          cp -a source /workspace/source
+          cp source-commit.txt /workspace/source-commit.txt
+          install -m 0755 cloudrun/entrypoint.sh /usr/local/bin/sonlvl-cloud-build
+          /usr/local/bin/sonlvl-cloud-build
 
-      - name: Collect ROMs and diagnostics
+      - name: Collect ROM and diagnostics
         if: always()
         run: |
           set -euo pipefail
           mkdir -p result
-          if [[ -d source ]]; then
-            if [[ -f expected-rom.txt ]]; then
-              rom="$(cat expected-rom.txt)"
-              if [[ -s "source/$rom" ]]; then
-                cp "source/$rom" "result/$rom"
-              else
-                printf 'Expected ROM missing or empty: %s\n' "$rom" > result/NO_ROM_OUTPUT.txt
-              fi
-            else
-              find source -type f -iname '*.bin' -size +0c -print0 |
-                while IFS= read -r -d '' file; do
-                  mkdir -p "result/$(dirname "${file#source/}")"
-                  cp "$file" "result/${file#source/}"
-                done
-            fi
-          fi
-          [[ ! -f build.log ]] || cp build.log result/
+          if [[ -d /workspace/output ]]; then cp -a /workspace/output/. result/; fi
           [[ ! -f source-commit.txt ]] || cp source-commit.txt result/
           if ! find result -type f -iname '*.bin' -size +0c | grep -q .; then
-            printf 'No non-empty ROM .bin was generated. Inspect build.log and source-commit.txt.\n' > result/NO_ROM_OUTPUT.txt
+            printf 'No non-empty ROM output was produced. Check build.log and source-commit.txt.\n' > result/NO_ROM_OUTPUT.txt
           fi
 
       - name: Upload ROM and build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SonLVL-Cloud-ROM-${{ inputs.profile }}-${{ github.run_id }}
+          name: SonLVL-ROM-${{ inputs.profile }}-${{ github.run_id }}
           path: result/
           if-no-files-found: warn
           retention-days: 7
