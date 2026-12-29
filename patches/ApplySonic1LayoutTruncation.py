@@ -118,8 +118,6 @@ main_path.write_text(main_code, encoding="utf-8")
 # ==============================================================================
 # PARTE 3: EditorWorkspace (Ordenação por X e Limites Expandidos)
 # ==============================================================================
-ws_edit_path = root / "Editor" / "EditorWorkspace.Editing.cs"
-ws_edit_code = ws_edit_path.read_text(encoding="utf-8-sig")
 # Localiza EditorWorkspace.Editing.cs em qualquer subpasta
 ws_edit_matches = list(root.rglob("EditorWorkspace.Editing.cs"))
 
