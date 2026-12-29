@@ -658,6 +658,9 @@ jobs:
           python3 patches/ApplySonic1LayoutTruncation.py
           python3 patches/ApplyAneisMolasNomes.py
           python3 patches/ApplyMonitorEspinhoPonte.py
+          python3 patches/ApplyMolasVariacoes.py
+          python3 patches/ApplyPedrasAIZ.py
+          python3 patches/ApplyTilesAnimados.py
 
       - name: Build APK
         run: |
