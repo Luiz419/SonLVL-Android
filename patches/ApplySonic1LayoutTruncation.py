@@ -120,7 +120,33 @@ main_path.write_text(main_code, encoding="utf-8")
 # ==============================================================================
 ws_edit_path = root / "Editor" / "EditorWorkspace.Editing.cs"
 ws_edit_code = ws_edit_path.read_text(encoding="utf-8-sig")
+# Localiza EditorWorkspace.Editing.cs em qualquer subpasta
+ws_edit_matches = list(root.rglob("EditorWorkspace.Editing.cs"))
 
+if len(ws_edit_matches) > 1:
+    raise SystemExit(
+        "Mais de um EditorWorkspace.Editing.cs encontrado: "
+        + ", ".join(str(p) for p in ws_edit_matches)
+    )
+
+if ws_edit_matches:
+    ws_edit_path = ws_edit_matches[0]
+else:
+    # Fallback para EditorWorkspace.cs
+    ws_edit_path = root / "Editor" / "EditorWorkspace.cs"
+
+    if not ws_edit_path.exists():
+        raise SystemExit(
+            "EditorWorkspace.Editing.cs e EditorWorkspace.cs "
+            "não foram encontrados."
+        )
+
+    print(
+        "EditorWorkspace.Editing.cs não encontrado. "
+        "Usando EditorWorkspace.cs como fallback."
+    )
+
+ws_edit_code = ws_edit_path.read_text(encoding="utf-8-sig")
 sort_and_bounds = '''
     public bool FreeCameraBounds { get; set; } = true;
 
