@@ -656,6 +656,8 @@ jobs:
           python3 patches/ApplyRomBuildMulti.py
           python3 patches/ApplyCorrecoesJogos.py
           python3 patches/ApplySonic1LayoutTruncation.py
+          python3 patches/ApplyAneisMolasNomes.py
+          python3 patches/ApplyMonitorEspinhoPonte.py
 
       - name: Build APK
         run: |
