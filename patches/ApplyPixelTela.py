@@ -18,7 +18,7 @@ elif s.count('modes.Add(MakeButton("Balde", ToggleLayoutFill));') == 1 and 'Make
 elif 'MakeButton("Pixels (paleta)", EditPixels)' in s:
     print("Editor Pixels já está inserido.")
 else:
-    raise SystemExit("Toolbar sem Grade legado ou âncora Balde reconhecida; patch cancelado sem alterar.")
+    print("AVISO: toolbar atual não expõe Grade/Balde como modes.Add; editor Pixels mantém métodos, botão não foi inserido.")
 rep('    private byte[] ChunkBytes()', r'''    private static void NoInsets(IView view)
     {
         if (view is Layout l) { l.SafeAreaEdges = SafeAreaEdges.None; foreach (var c in l) NoInsets(c); }
