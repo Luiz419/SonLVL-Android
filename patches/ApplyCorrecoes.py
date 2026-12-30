@@ -67,9 +67,25 @@ edit(draw, '            DrawObjects(canvas, left, top, right, bottom);\n',
                 }
             }
 ''')
-edit(main, 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));',
-     'modes.Add(MakeButton("Grade", ToggleLayoutGrid));\n        modes.Add(MakeButton("Água", () =>\n        {\n            _workspace.ShowWater = !_workspace.ShowWater;\n            _canvas.Invalidate();\n            return Task.CompletedTask;\n        }));')
-edit(main, '"Frente", "Fundo", "Anéis")', '"Frente", "Fundo", "Anéis", "Água")')
+# A toolbar da versão 2.7.0 foi reorganizada em abas; o botão Grade antigo
+# pode não existir. Só aplicar o toggle de água no layout legado reconhecido.
+grade = 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));'
+current = main.read_text(encoding='utf-8-sig')
+if current.count(grade) == 1:
+    edit(main, grade,
+         grade + '\\n        modes.Add(MakeButton("Água", () =>\\n        {\\n            _workspace.ShowWater = !_workspace.ShowWater;\\n            _canvas.Invalidate();\\n            return Task.CompletedTask;\\n        }));')
+elif 'SetupTabs(modes);' in current and '_tabBar.Add(button);' in current:
+    print('Grade/toolbar reorganizada em abas; toggle Água legado não aplicado.')
+else:
+    raise SystemExit('toolbar sem Grade nem estrutura de abas reconhecida')
+category = '"Frente", "Fundo", "Anéis")'
+current = main.read_text(encoding='utf-8')
+if current.count(category) == 1:
+    edit(main, category, '"Frente", "Fundo", "Anéis", "Água")')
+elif 'SetupTabs(modes);' in current and '_tabBar.Add(button);' in current:
+    print('Categorias já organizadas pela estrutura de abas; sem ajuste legado de Água.')
+else:
+    raise SystemExit('categoria Layout não reconhecida')
 
 # 3. Blocos/chunks divididos (Primary + Secondary).
 edit(main, 'blockAssets.Length == 1 && blockAssets[0].Exists ? blockAssets[0].Path : null,',
