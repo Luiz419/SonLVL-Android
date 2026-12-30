@@ -8,7 +8,12 @@ def rep(a, b):
     # Preserve the ShowGuide method already present in the extracted source.
     if a == '    private byte[] ChunkBytes()' and 'private async Task ShowGuide()' in b:
         b = re.sub(r'    private async Task ShowGuide\(\).*?(?=    private byte\[\] ChunkBytes\(\))', '', b, flags=re.S)
-    if s.count(a) != 1: raise SystemExit('trecho: ' + a)
+    if s.count(a) != 1:
+        # A versão mobile atual usa tabs em vez do antigo botão Grade.
+        if a == 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));' and 'SetupTabs(modes);' in s and '_tabBar.Add(button);' in s:
+            print('Grade já está dentro da toolbar por abas; botão Configurações legado não aplicado.')
+            return
+        raise SystemExit('trecho: ' + a)
     s = s.replace(a, b)
 rep('        NoInsets(edRoot);', '        NoInsets(edRoot);\n        ApplyLook(edRoot);')
 rep('b.Text == name ?', 'Original(b) == name ?')
