@@ -12,15 +12,14 @@ def sub(path, old, new):
         raise SystemExit(f"{path.name}: esperava 1 trecho, achei {text.count(old)}: {old[:60]}")
     path.write_text(text.replace(old, new), encoding="utf-8")
 
-# 1. Os arquivos de anéis do S2 terminam com FFFF de 2 bytes (tamanho não múltiplo de 4).
-sub(core / "Formats" / "Sonic2RingCodec.cs", "if(d.Length%4!=0)",
-    "if(d.Length%4!=0&&!(d.Length%4==2&&d[d.Length-1]==0xFF&&d[d.Length-2]==0xFF))")
+# 1. O formato correto dos anéis S2 (registros de 4 bytes + terminador FF FF de 2 bytes)
+#    já é gerado por ApplySonic2Regions.py. Não reaplicar a validação antiga por tamanho múltiplo de 4.
 
 # 2. Spring.cs passa: arte, frame vermelho, frame amarelo, deslocamento.
 #    -512 pula os tiles de espinho no começo de SpikesSprings.nem.
 sub(core / "Sprites" / "SpriteCodeDefinitionReader.cs", "        Match artFirst = Regex.Match(body,",
     r'''        Match spring = Regex.Match(body,
-            @"BuildSpritesProperties\(\s*@?""([^""]+\.nem)""\s*,\s*""word_\w+""\s*,\s*""word_\w+""\s*,\s*(-?\d+)[\s\S]*?@?""([^""]+\.asm)""",
+            @"BuildSpritesProperties(\s*@?""([^""]+\.nem)""\s*,\s*""word_\w+""\s*,\s*""word_\w+""\s*,\s*(-?\d+)[\s\S]*?@?""([^""]+\.asm)""",
             RegexOptions.IgnoreCase);
         if (spring.Success && Resolve(root, codePath, spring.Groups[1].Value, out artPath)
             && Resolve(root, codePath, spring.Groups[3].Value, out mapPath))
