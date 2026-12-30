@@ -10,8 +10,8 @@ def rep(a, b):
         b = re.sub(r'    private async Task ShowGuide\(\).*?(?=    private byte\[\] ChunkBytes\(\))', '', b, flags=re.S)
     if s.count(a) != 1:
         # A versão mobile atual usa tabs em vez do antigo botão Grade.
-        if a == 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));' and ('SetupTabs(modes);' in s or 'SetupTabs(' in s or '_tabBar' in s or 'ModeTabs' in s or 'tabs' in s.lower()):
-            print('Toolbar atualizada para abas; botão Configurações antigo foi ignorado para evitar falha do patch.')
+        if a == 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));' and s.count(a) == 0:
+            print('Botão Grade legado ausente no layout atual; Configuração antiga não será inserida.')
             return
         raise SystemExit('trecho: ' + a)
     s = s.replace(a, b)
