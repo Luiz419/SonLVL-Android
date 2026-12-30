@@ -12,7 +12,7 @@ def rep(old, new):
 
 rep('    private void SetupTabs(HorizontalStackLayout bar)',
     '    private readonly HorizontalStackLayout _tabBar = new() { Spacing = 6, Padding = new Thickness(8, 1, 0, 1) };\n\n'
-    '    private void SetupTabs(HorizontalStackLayout bar)')
+    '    private void SetupTabs(Layout bar)')
 rep('bar.Insert(at++, button);', '_tabBar.Add(button);')
 rep('        int at = 0;\n', '')
 # ao trocar de aba, a lista de botões volta para o começo
