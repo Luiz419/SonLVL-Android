@@ -19,7 +19,7 @@ def sub(path, old, new):
 #    -512 pula os tiles de espinho no começo de SpikesSprings.nem.
 sub(core / "Sprites" / "SpriteCodeDefinitionReader.cs", "        Match artFirst = Regex.Match(body,",
     r'''        Match spring = Regex.Match(body,
-            @"BuildSpritesProperties(\s*@?""([^""]+\.nem)""\s*,\s*""word_\w+""\s*,\s*""word_\w+""\s*,\s*(-?\d+)[\s\S]*?@?""([^""]+\.asm)""",
+            @"BuildSpritesProperties\(\s*@?""([^""]+\.nem)""\s*,\s*""word_\w+""\s*,\s*""word_\w+""\s*,\s*(-?\d+)[\s\S]*?@?""([^""]+\.asm)""",
             RegexOptions.IgnoreCase);
         if (spring.Success && Resolve(root, codePath, spring.Groups[1].Value, out artPath)
             && Resolve(root, codePath, spring.Groups[3].Value, out mapPath))
