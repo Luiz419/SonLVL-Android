@@ -1,22 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
  <defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#172d48"/><stop offset=".52" stop-color="#347b98"/><stop offset="1" stop-color="#9ac4d0"/></linearGradient>
-  <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f1ff"/><stop offset=".48" stop-color="#aaa9c8"/><stop offset="1" stop-color="#d9d8e8"/></linearGradient>
-  <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#73758f"/><stop offset=".5" stop-color="#c4c4df"/><stop offset="1" stop-color="#777992"/></linearGradient>
-  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+  <linearGradient id="base" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#292a2d"/><stop offset=".42" stop-color="#111214"/><stop offset="1" stop-color="#030303"/></linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#55565a"/><stop offset=".3" stop-color="#292a2d"/><stop offset=".72" stop-color="#090a0b"/><stop offset="1" stop-color="#202124"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff500"/><stop offset=".23" stop-color="#ffea00"/><stop offset=".48" stop-color="#ff8a00"/><stop offset=".72" stop-color="#ffd400"/><stop offset="1" stop-color="#ff7600"/></linearGradient>
+  <linearGradient id="goldSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff100"/><stop offset=".5" stop-color="#ff9500"/><stop offset="1" stop-color="#a84700"/></linearGradient>
  </defs>
- <rect width="512" height="512" rx="96" fill="url(#bg)"/>
- <ellipse cx="256" cy="454" rx="180" ry="22" fill="#132536" opacity=".45" filter="url(#shadow)"/>
- <path d="M62 75 Q74 29 132 28 H380 Q438 29 450 75 L429 194 446 202 432 286 414 291 425 456 H87 L98 291 80 286 66 202 83 194Z" fill="url(#body)" stroke="#777991" stroke-width="12"/>
- <path d="M64 91 H448 L438 126 H74Z" fill="#e5e4f1"/>
- <path d="M83 95 H429 V116 H83Z" fill="#77768f"/>
- <path d="M113 116 H399 L386 326 H126Z" fill="#14141a" stroke="#d7d6e8" stroke-width="10"/>
- <path d="M139 132 H373 L364 310 H148Z" fill="#050505" stroke="#ffe900" stroke-width="14"/>
- <path d="M256 170 C295 170 324 201 324 239 C324 277 295 306 256 306 C218 306 188 277 188 239 C188 201 218 170 256 170Z" fill="none" stroke="#fff000" stroke-width="16" stroke-dasharray="18 2" />
- <path d="M256 170 C295 170 324 201 324 239 C324 277 295 306 256 306 C218 306 188 277 188 239 C188 201 218 170 256 170Z" fill="none" stroke="#b9a900" stroke-width="5" opacity=".75"/>
- <path d="M187 360 H326" stroke="#77768f" stroke-width="13" stroke-linecap="square"/>
- <path d="M69 386 H96 V399 H69 M69 409 H96 V422 H69 M69 432 H96 V445 H69" fill="#343642"/>
- <path d="M416 386 H443 V399 H416 M416 409 H443 V422 H416 M416 432 H443 V445 H416" fill="#343642"/>
- <path d="M92 455 H420" stroke="#77768f" stroke-width="10"/>
+ <!-- transparent outside the glossy black app-icon base -->
+ <rect x="34" y="34" width="444" height="444" rx="132" fill="#030303" stroke="#070707" stroke-width="10"/>
+ <rect x="47" y="47" width="418" height="418" rx="118" fill="url(#base)" stroke="#5a5b60" stroke-width="5"/>
+ <rect x="66" y="66" width="380" height="380" rx="101" fill="url(#gloss)" stroke="#050505" stroke-width="13"/>
+ <path d="M95 100 Q105 78 160 78 H350 Q410 78 421 122 V245 L350 174 H163 Q105 174 95 220Z" fill="#fff" opacity=".055"/>
+ <path d="M98 330 L184 416 H337 Q411 416 420 355 V300 L330 390 H180Z" fill="#000" opacity=".32"/>
+ <!-- pixel-art gold ring; stepped silhouette and black center retained -->
+ <path d="M191 122 H321 V143 H343 V164 H364 V185 H385 V207 H406 V258 H385 V309 H364 V330 H343 V351 H321 V373 H191 V351 H169 V330 H148 V309 H127 V258 H148 V207 H169 V185 H191 V164 H191Z" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="miter"/>
+ <path d="M201 132 H311 V153 H333 V174 H354 V195 H375 V248 H354 V299 H333 V320 H311 V341 H201 V320 H179 V299 H158 V248 H179 V195 H201 V174Z" fill="url(#gold)" stroke="#ffea00" stroke-width="5" stroke-linejoin="miter"/>
+ <!-- broad shaded segments in the ring, pixel stepped -->
+ <path d="M201 174 H333 V195 H354 V248 H333 V299 H311 V320 H201 V299 H179 V248 H201 V195Z" fill="#ff8a00" opacity=".8"/>
+ <path d="M201 174 H311 V195 H333 V216 H354 V248 H333 V299 H311 V320 H201 V299 H179 V248 H201 V216 H201Z" fill="#ffb900"/>
+ <path d="M201 174 H311 V195 H333 V216 H354 V248 H333 V299 H311 V320 H201 V299 H179 V248 H201 V216Z" fill="none" stroke="#6d2500" stroke-width="15"/>
+ <!-- highlight blocks -->
+ <path d="M201 174 H311 V195 H333 V216 H354 V248 H333 V269 H311 V216 H201 V195 H179 V248 H158 V216 H179 V195 H201Z" fill="#fff000"/>
+ <path d="M201 174 H261 V195 H201 V216 H179 V248 H158 V216 H179 V195 H201Z" fill="#fff900"/>
+ <path d="M261 174 H311 V195 H333 V216 H354 V248 H333 V216 H311 V195 H261Z" fill="#fff"/>
+ <path d="M201 269 H222 V299 H261 V320 H201 V299 H179 V248 H201Z" fill="#fff" opacity=".9"/>
+ <path d="M311 269 H333 V299 H311 V320 H291 V299 H311Z" fill="#fff000"/>
+ <!-- central dark hole -->
+ <path d="M211 216 H301 V299 H211Z" fill="#030303" stroke="#050505" stroke-width="8"/>
 </svg>
