@@ -8,7 +8,17 @@ def rep(a, b):
     s = s.replace(a, b)
 rep('_workspace.SetObjectSpriteFrames(loaded);', '_workspace.SetObjectSpriteFrames(loaded);\n        _objectPanel?.SetItems(_workspace.ObjectDefinitions, id => _workspace.GetObjectSprite(id));')
 rep('        Content = edRoot;', '        Content = edRoot;\n        NoInsets(edRoot);')
-rep('modes.Add(MakeButton("Grade", ToggleLayoutGrid));', 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));\n        modes.Add(MakeButton("Pixels (paleta)", EditPixels));')
+grid = 'modes.Add(MakeButton("Grade", ToggleLayoutGrid));'
+if s.count(grid) == 1:
+    rep(grid, grid + '\\n        modes.Add(MakeButton("Pixels (paleta)", EditPixels));')
+elif s.count('modes.Add(MakeButton("Balde", ToggleLayoutFill));') == 1 and 'MakeButton("Pixels (paleta)", EditPixels)' not in s:
+    # Toolbar em abas: insere a ação de edição de pixels junto às ferramentas do layout.
+    rep('modes.Add(MakeButton("Balde", ToggleLayoutFill));',
+        'modes.Add(MakeButton("Balde", ToggleLayoutFill));\\n        modes.Add(MakeButton("Pixels (paleta)", EditPixels));')
+elif 'MakeButton("Pixels (paleta)", EditPixels)' in s:
+    print("Editor Pixels já está inserido.")
+else:
+    raise SystemExit("Toolbar sem Grade legado ou âncora Balde reconhecida; patch cancelado sem alterar.")
 rep('    private byte[] ChunkBytes()', r'''    private static void NoInsets(IView view)
     {
         if (view is Layout l) { l.SafeAreaEdges = SafeAreaEdges.None; foreach (var c in l) NoInsets(c); }
