@@ -640,20 +640,8 @@ jobs:
           python3 patches/ApplyEdicaoNiveis.py
           python3 patches/ApplyCoresAneis.py
           python3 patches/ApplyToqueTelaCheia.py
-          # Compatibilidade do patch de marcadores com a toolbar reorganizada em linhas MakeToolRow.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("patches/ApplyAneisSonic.py")
-          s = p.read_text(encoding="utf-8-sig")
-          old = '''rep('modes.Add(MakeButton("Balde", ToggleLayoutFill));',
-    'modes.Add(MakeButton("Balde", ToggleLayoutFill));\\n        modes.Add(MakeButton("Sonic/Anéis", CycleMarkerTool));')'''
-          new = '''rep('MakeButton("Balde", ToggleLayoutFill),',
-    'MakeButton("Balde", ToggleLayoutFill), MakeButton("Sonic/Anéis", CycleMarkerTool),')'''
-          if s.count(old) != 1:
-              raise SystemExit("Patch Sonic/Anéis: trecho antigo não encontrado de forma única")
-          p.write_text(s.replace(old, new), encoding="utf-8")
-          print("Patch Sonic/Anéis adaptado à toolbar agrupada.")
-          PY
+          # Compatibilidade do patch de marcadores com a toolbar reorganizada.
+          python3 -c "exec(__import__('base64').b64decode('ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnA9UGF0aCgicGF0Y2hlcy9BcHBseUFuZWlzU29uaWMucHkiKQpzPXAucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOC1zaWciKQpvbGQgPSAiIiJyZXAoJ21vZGVzLkFkZChNYWtlQnV0dG9uKFwiQmFsZGVcIiwgVG9nZ2xlTGF5b3V0RmlsbCkpOycsCiAgICAnbW9kZXMuQWRkKE1ha2VCdXR0b24oXCJCYWxkZVwiLCBUb2dnbGVMYXlvdXRGaWxsKSk7XFxuICAgICAgICBtb2Rlcy5BZGQoTWFrZUJ1dHRvbihcIlNvbmljL0Fuw6lpc1wiLCBDeWNsZU1hcmtlclRvb2wpKTsnKSIiIgpuZXcgPSAiIiJyZXAoJ01ha2VCdXR0b24oXCJCYWxkZVwiLCBUb2dnbGVMYXlvdXRGaWxsKSwnLAogICAgJ01ha2VCdXR0b24oXCJCYWxkZVwiLCBUb2dnbGVMYXlvdXRGaWxsKSwgTWFrZUJ1dHRvbihcIlNvbmljL0Fuw6lpc1wiLCBDeWNsZU1hcmtlclRvb2wpLCcpIiIiCmFzc2VydCBzLmNvdW50KG9sZCk9PTEsIHJlcHIoKHMuY291bnQob2xkKSxvbGQpKQpwLndyaXRlX3RleHQocy5yZXBsYWNlKG9sZCxuZXcpLGVuY29kaW5nPSJ1dGYtOCIpCnByaW50KCJhZGFwdGVkIik='))"
           python3 patches/ApplyAneisSonic.py
           python3 patches/ApplyTela.py
           python3 patches/ApplyTelaCheia2.py
