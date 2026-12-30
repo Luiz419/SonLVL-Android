@@ -640,6 +640,20 @@ jobs:
           python3 patches/ApplyEdicaoNiveis.py
           python3 patches/ApplyCoresAneis.py
           python3 patches/ApplyToqueTelaCheia.py
+          # Compatibilidade do patch de marcadores com a toolbar reorganizada em linhas MakeToolRow.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("patches/ApplyAneisSonic.py")
+          s = p.read_text(encoding="utf-8-sig")
+          old = '''rep('modes.Add(MakeButton("Balde", ToggleLayoutFill));',
+    'modes.Add(MakeButton("Balde", ToggleLayoutFill));\\n        modes.Add(MakeButton("Sonic/Anéis", CycleMarkerTool));')'''
+          new = '''rep('MakeButton("Balde", ToggleLayoutFill),',
+    'MakeButton("Balde", ToggleLayoutFill), MakeButton("Sonic/Anéis", CycleMarkerTool),')'''
+          if s.count(old) != 1:
+              raise SystemExit("Patch Sonic/Anéis: trecho antigo não encontrado de forma única")
+          p.write_text(s.replace(old, new), encoding="utf-8")
+          print("Patch Sonic/Anéis adaptado à toolbar agrupada.")
+          PY
           python3 patches/ApplyAneisSonic.py
           python3 patches/ApplyTela.py
           python3 patches/ApplyTelaCheia2.py
