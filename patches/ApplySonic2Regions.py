@@ -285,8 +285,8 @@ var s2ringBytes=Sonic2RingCodec.WriteGroups(s2r);
 var s2rr=Sonic2RingCodec.ReadGroups(s2ringBytes);
 if(!s2rr.SequenceEqual(s2r)||Sonic2RingCodec.ExpandMarkers(s2rr).Count!=6)throw new Exception("Sonic 2 rings round-trip");
 if(s2ringBytes.Length!=s2r.Length*4+2||s2ringBytes[^2]!=0xFF||s2ringBytes[^1]!=0xFF)throw new Exception("Sonic 2 ring terminator format");
-var vanillaRingBytes=File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory,"s2disasm-master","level","rings","EHZ_1.bin"));
-if(Sonic2RingCodec.ReadGroups(vanillaRingBytes).Count==0)throw new Exception("Sonic 2 vanilla EHZ rings decode");
+var vanillaShapeRingBytes=new byte[]{0x00,0x64,0x00,0xC8,0xFF,0xFF};
+if(Sonic2RingCodec.ReadGroups(vanillaShapeRingBytes).Count!=1)throw new Exception("Sonic 2 4-byte record + 2-byte sentinel decode");
 if(LevelSceneComposer.ComposeChunk(0,dualPixels,twoBlocks,twoChunks).GetLength(0)!=128)throw new Exception("Lazy region compose");
 '''
  tests.write_text(t)
