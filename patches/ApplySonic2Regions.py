@@ -124,17 +124,31 @@ public readonly record struct Sonic2RingGroup(int X,int Y,byte Count,bool Vertic
 public static class Sonic2RingCodec
 {
  public static IReadOnlyList<Sonic2RingGroup> ReadGroups(byte[] d,ByteOrder o=ByteOrder.BigEndian)
- {if(d.Length%4!=0)throw new InvalidDataException("Arquivo de anéis S2 inválido.");
+ {
+  if(d.Length<2)throw new InvalidDataException("Arquivo de anéis S2 truncado.");
   ushort U(int p)=>o==ByteOrder.BigEndian?(ushort)(d[p]<<8|d[p+1]):(ushort)(d[p]|d[p+1]<<8);
-  var a=new List<Sonic2RingGroup>();for(int p=0;p<d.Length;p+=4){int x=U(p);if(x==65535)break;int f=U(p+2);
-   a.Add(new(x,f&4095,(byte)(((f>>12)&7)+1),(f&0x8000)!=0));}return a;}
+  var a=new List<Sonic2RingGroup>();
+  for(int p=0;p+1<d.Length;)
+  {
+   int x=U(p);
+   if(x==0xFFFF)return a; // Sonic 2 usa terminador de 2 bytes FF FF, não uma palavra extra de 4 bytes.
+   if(p+3>=d.Length)throw new InvalidDataException("Registro de anel S2 incompleto antes do terminador.");
+   int f=U(p+2);
+   a.Add(new(x,f&4095,(byte)(((f>>12)&7)+1),(f&0x8000)!=0));
+   p+=4;
+  }
+  throw new InvalidDataException("Terminador FF FF ausente no arquivo de anéis S2.");
+ }
  public static IReadOnlyList<LevelMarker> ExpandMarkers(IEnumerable<Sonic2RingGroup> groups,int spacing=24)
  {var a=new List<LevelMarker>();foreach(var g in groups)for(int i=0;i<g.Count;i++)a.Add(new(g.X+(g.Vertical?0:i*spacing),g.Y+(g.Vertical?i*spacing:0)));return a;}
  public static byte[] WriteGroups(IEnumerable<Sonic2RingGroup> groups,bool terminator=true,ByteOrder o=ByteOrder.BigEndian)
- {var list=groups.ToArray();var d=new byte[(list.Length+(terminator?1:0))*4];int p=0;
+ {
+  var list=groups.ToArray();var d=new byte[list.Length*4+(terminator?2:0)];int p=0;
   void W(int q,ushort v){if(o==ByteOrder.BigEndian){d[q]=(byte)(v>>8);d[q+1]=(byte)v;}else{d[q]=(byte)v;d[q+1]=(byte)(v>>8);}}
-  foreach(var g in list){if(g.Count<1||g.Count>8||g.X<0||g.X>65535||g.Y<0||g.Y>4095)throw new InvalidDataException("Grupo S2 inválido.");
-   W(p,(ushort)g.X);W(p+2,(ushort)(g.Y|((g.Count-1)<<12)|(g.Vertical?0x8000:0)));p+=4;}if(terminator)W(p,0xFFFF);return d;}
+  foreach(var g in list){if(g.Count<1||g.Count>8||g.X<0||g.X>=65535||g.Y<0||g.Y>4095)throw new InvalidDataException("Grupo S2 inválido.");
+   W(p,(ushort)g.X);W(p+2,(ushort)(g.Y|((g.Count-1)<<12)|(g.Vertical?0x8000:0)));p+=4;}
+  if(terminator)W(p,0xFFFF);return d;
+ }
 }
 ''',encoding="utf-8")
 
@@ -267,8 +281,12 @@ if "Sonic 2 objects flags round-trip" not in t:
 var s2o=new[]{new LevelObject(0x1234,0x567,0x2A,0x81,true,true,false,true,true)};
 if(!ObjectLayoutCodec.ReadSonic2(ObjectLayoutCodec.WriteSonic2(s2o)).SequenceEqual(s2o))throw new Exception("Sonic 2 objects flags round-trip");
 var s2r=new[]{new Sonic2RingGroup(100,200,4,false),new Sonic2RingGroup(300,400,2,true)};
-var s2rr=Sonic2RingCodec.ReadGroups(Sonic2RingCodec.WriteGroups(s2r));
+var s2ringBytes=Sonic2RingCodec.WriteGroups(s2r);
+var s2rr=Sonic2RingCodec.ReadGroups(s2ringBytes);
 if(!s2rr.SequenceEqual(s2r)||Sonic2RingCodec.ExpandMarkers(s2rr).Count!=6)throw new Exception("Sonic 2 rings round-trip");
+if(s2ringBytes.Length!=s2r.Length*4+2||s2ringBytes[^2]!=0xFF||s2ringBytes[^1]!=0xFF)throw new Exception("Sonic 2 ring terminator format");
+var vanillaRingBytes=File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory,"s2disasm-master","level","rings","EHZ_1.bin"));
+if(Sonic2RingCodec.ReadGroups(vanillaRingBytes).Count==0)throw new Exception("Sonic 2 vanilla EHZ rings decode");
 if(LevelSceneComposer.ComposeChunk(0,dualPixels,twoBlocks,twoChunks).GetLength(0)!=128)throw new Exception("Lazy region compose");
 '''
  tests.write_text(t)
