@@ -8,6 +8,10 @@ def edit(rel, pairs):
     s = p.read_text(encoding='utf-8-sig')
     for old, new in pairs:
         if s.count(old) != 1:
+            # O MainPage do v2.7.0 já usa toolbar agrupada; o antigo ajuste
+            # de spacing não se aplica nesse formato. O espaçamento já está compacto.
+            if rel == 'MainPage.cs' and old == 'Spacing = 8, Padding = new Thickness(12, 6) };' and s.count('var modes = new VerticalStackLayout { Spacing = 3, Padding = new Thickness(8, 5) };') == 1:
+                continue
             raise SystemExit(f'{rel}: trecho nao encontrado: {old}')
         s = s.replace(old, new)
     p.write_text(s, encoding='utf-8')
