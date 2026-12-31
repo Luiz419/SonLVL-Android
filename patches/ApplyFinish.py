@@ -559,6 +559,7 @@ edit(main, "\n".join([
     "    }",
     "",
     "    private readonly Dictionary<byte, string> _spriteIssues = new();",
+    "    private string? _spriteError;",
 ]))
 
 print("Ajustes finais do editor aplicados.")
@@ -574,6 +575,15 @@ if _count > 1:
     _text = _text[:_first + len(_needle)] + _rest
     _main.write_text(_text, encoding="utf-8")
     print(f"  Removidas {_count - 1} definições extras de _spriteIssues")
+_text = _main.read_text(encoding="utf-8")
+_needle2 = "    private string? _spriteError;"
+_count2 = _text.count(_needle2)
+if _count2 > 1:
+    _first2 = _text.find(_needle2)
+    _rest2 = _text[_first2 + len(_needle2):].replace(_needle2, "", _count2 - 1)
+    _text = _text[:_first2 + len(_needle2)] + _rest2
+    _main.write_text(_text, encoding="utf-8")
+    print(f"  Removidas {_count2 - 1} definições extras de _spriteError")
 
 # Editor visual de chunks e blocos (imagem, como no SonLVL de PC) e sprite pelo subtipo.
 edit(work, '''        SelectedChunkIndex = chunkIndex >= 0 && chunkIndex < _chunks.Count ? chunkIndex : -1;
