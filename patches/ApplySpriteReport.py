@@ -28,8 +28,13 @@ edit(renderer, ".Concat(SpriteIniDefinitionReader.Read(project)))",
 edit(renderer, "catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or ArgumentException or FormatException or OverflowException)",
      "catch (Exception ex) when (ex is not OperationCanceledException)")
 
-edit(main, "    private async Task LoadObjectSpritesAsync(",
-     "    private readonly Dictionary<byte, string> _spriteIssues = new();\n    private string? _spriteError;\n\n    private async Task LoadObjectSpritesAsync(")
+# Só adiciona o campo se ainda não existir (evita CS0102)
+main_text = main.read_text(encoding="utf-8-sig") if hasattr(main, "read_text") else open(main).read()
+if "_spriteIssues" not in main_text:
+    edit(main, "    private async Task LoadObjectSpritesAsync(",
+         "    private readonly Dictionary<byte, string> _spriteIssues = new();\n    private string? _spriteError;\n\n    private async Task LoadObjectSpritesAsync(")
+else:
+    print("  _spriteIssues já existe — pulado")
 edit(main, "        // Prefer real binary Mapping/DPLC sprites",
      "        _spriteIssues.Clear();\n        _spriteError = null;\n        // Prefer real binary Mapping/DPLC sprites")
 edit(main, 'System.Diagnostics.Debug.WriteLine($"Sprite binário {issue.ObjectId}: {issue.Message}");',

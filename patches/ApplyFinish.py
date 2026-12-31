@@ -562,6 +562,19 @@ edit(main, "\n".join([
 ]))
 
 print("Ajustes finais do editor aplicados.")
+
+# Dedup: se _spriteIssues foi definido mais de uma vez, remove as extras
+_main = one("MainPage.cs")
+_text = _main.read_text(encoding="utf-8")
+_needle = "    private readonly Dictionary<byte, string> _spriteIssues = new();"
+_count = _text.count(_needle)
+if _count > 1:
+    _first = _text.find(_needle)
+    _rest = _text[_first + len(_needle):].replace(_needle, "", _count - 1)
+    _text = _text[:_first + len(_needle)] + _rest
+    _main.write_text(_text, encoding="utf-8")
+    print(f"  Removidas {_count - 1} definições extras de _spriteIssues")
+
 # Editor visual de chunks e blocos (imagem, como no SonLVL de PC) e sprite pelo subtipo.
 edit(work, '''        SelectedChunkIndex = chunkIndex >= 0 && chunkIndex < _chunks.Count ? chunkIndex : -1;
         SelectedChunkCellIndex = cellIndex >= 0 && cellIndex < 64 ? cellIndex : -1;''',
