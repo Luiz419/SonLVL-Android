@@ -67,7 +67,7 @@ jobs:
 
       - name: Extract project
         run: |
-          ZIP=$(ls SonLVL-Android-Port-v*.zip | sort -V | tail -n 1)
+          ZIP=$(find . -type f -name 'SonLVL-Android-Port-v*.zip' -not -path './source/*' | sort -V | tail -n 1)
           echo "Usando $ZIP"
           mkdir source
           unzip -q "$ZIP" -d source
